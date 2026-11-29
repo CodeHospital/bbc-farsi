@@ -14,13 +14,13 @@ class Admin::PendingEditsController < Admin::BaseController
     @status        = PendingEdit::STATUSES.include?(params[:status]) ? params[:status] : "pending"
 
     pending_edits = base.where(status: @status).includes(:author, :reviewer, :editable)
-    pending_edits = @status == "pending" ? pending_edits.order(created_at: :asc) : pending_edits.order(reviewed_at: :desc)
+    pending_edits = @status == "pending" ? pending_edits.latest_first : pending_edits.order(reviewed_at: :desc)
     @pagy, @pending_edits = pagy(pending_edits)
   end
 
   def show
     @other_pending_edits = PendingEdit.pending.where(editable: @pending_edit.editable)
-                                      .where.not(id: @pending_edit.id).includes(:author)
+                                      .where.not(id: @pending_edit.id).includes(:author).latest_first
   end
 
   def approve
@@ -62,10 +62,10 @@ class Admin::PendingEditsController < Admin::BaseController
     editable.is_a?(Translation) ? admin_translation_path(editable) : next_review_path
   end
 
-  # After a decision, jump straight to the oldest remaining pending edit so a
+  # After a decision, jump straight to the latest remaining pending edit so a
   # reviewer can work through the queue; back to the list when it's empty.
   def next_review_path
-    next_pending_edit = PendingEdit.pending.order(:created_at).first
+    next_pending_edit = PendingEdit.pending.latest_first.first
     next_pending_edit ? admin_pending_edit_path(next_pending_edit) : admin_pending_edits_path
   end
 end

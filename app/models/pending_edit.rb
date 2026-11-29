@@ -41,6 +41,8 @@ class PendingEdit < ApplicationRecord
 
   scope :pending,  -> { where(status: "pending") }
   scope :reviewed, -> { where.not(status: "pending") }
+  # Resubmitting updates a pending edit in place, so "latest" is the last save.
+  scope :latest_first, -> { order(updated_at: :desc, id: :desc) }
 
   # Records (or refreshes) a proposal for `editable`, either by an `author`
   # (a User) or by a guest arriving through an `edit_link` (identified by the

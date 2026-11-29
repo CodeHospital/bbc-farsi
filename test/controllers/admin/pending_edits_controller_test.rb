@@ -93,6 +93,22 @@ class Admin::PendingEditsControllerTest < ActionDispatch::IntegrationTest
     assert_redirected_to admin_pending_edits_path
   end
 
+  test "pending edits are listed and reviewed latest edit first" do
+    older_edit = travel_to(3.hours.ago) { PendingEdit.submit(@translation, author: @restricted_editor, attributes: { translated_title: "یک" }) }
+    middle_edit = travel_to(2.hours.ago) { PendingEdit.submit(create_translation, author: @restricted_editor, attributes: { translated_title: "دو" }) }
+    newest_edit = travel_to(1.hour.ago) { PendingEdit.submit(create_translation, author: @restricted_editor, attributes: { translated_title: "سه" }) }
+    # Resubmitting makes the oldest proposal the latest edit.
+    PendingEdit.submit(@translation, author: @restricted_editor, attributes: { translated_title: "یک، ویرایش دوم" })
+    log_in_as
+
+    get admin_pending_edits_path
+    listed_paths = css_select("tbody tr a").map { |link| link["href"] }
+    assert_equal [ older_edit, newest_edit, middle_edit ].map { |edit| admin_pending_edit_path(edit) }, listed_paths
+
+    post reject_admin_pending_edit_path(middle_edit)
+    assert_redirected_to admin_pending_edit_path(older_edit)
+  end
+
   test "reviewer rejects" do
     pending_edit = PendingEdit.submit(@translation, author: @restricted_editor, attributes: { translated_title: "عنوان جدید" })
     log_in_as

@@ -27,7 +27,7 @@ class Admin::RewritesController < Admin::BaseController
 
   def show
     @versions      = @rewrite.versions.order(created_at: :desc)
-    @pending_edits = @rewrite.pending_edits.pending.includes(:author).order(:created_at)
+    @pending_edits = @rewrite.pending_edits.pending.includes(:author).latest_first
   end
 
   def edit

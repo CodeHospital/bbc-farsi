@@ -38,7 +38,7 @@ class Admin::TranslationsController < Admin::BaseController
     @posted_channel_ids = @translation.telegram_posts.where(status: "posted").pluck(:telegram_channel_id)
     @queued_channel_ids = @translation.telegram_posts.where(status: "pending").pluck(:telegram_channel_id)
     @versions           = @translation.versions.order(created_at: :desc)
-    @pending_edits      = @translation.pending_edits.pending.includes(:author).order(:created_at)
+    @pending_edits      = @translation.pending_edits.pending.includes(:author).latest_first
   end
 
   def edit

@@ -549,7 +549,7 @@ changed after the edit was submitted. **Approve & publish** applies the change
 (the PaperTrail version is attributed to the author). Approving a translation
 edit opens that translation, ready to post (**📣 Post to all channels** queues it
 on every enabled channel, or pick channels one by one); approving a rewrite edit
-moves on to the next pending edit. **Reject** discards it.
+moves on to the next pending edit. Pending edits are listed latest edit first. **Reject** discards it.
 Both accept an optional note to the author. Restricted editors see their own
 edits (pending/approved/rejected, with reviewer notes) under **My Edits**.
 The flag is ignored for admins. AI actions (rerun/refine/activate/archive,

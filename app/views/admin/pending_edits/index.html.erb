@@ -29,7 +29,7 @@
         <th>Record</th>
         <th>Changed</th>
         <th>Author</th>
-        <th>Submitted</th>
+        <th><%= @status == "pending" ? "Last edited" : "Submitted" %></th>
         <% unless @status == "pending" %>
           <th>Reviewed by</th>
           <th>Reviewed</th>
@@ -60,7 +60,7 @@
               <div class="small text-muted"><%= pending_edit_location_label(pending_edit) %></div>
             <% end %>
           </td>
-          <td class="text-nowrap"><small><%= pending_edit.created_at.strftime("%b %d, %Y %H:%M") %></small></td>
+          <td class="text-nowrap"><small><%= (pending_edit.pending? ? pending_edit.updated_at : pending_edit.created_at).strftime("%b %d, %Y %H:%M") %></small></td>
           <% unless @status == "pending" %>
             <td><%= pending_edit.reviewer&.username %></td>
             <td class="text-nowrap"><small><%= pending_edit.reviewed_at&.strftime("%b %d, %Y %H:%M") %></small></td>

@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file.
 
+## 2026-11-29 — Pending edits: latest first
+
+- User prompt: "pending edits should be sorted by latest edit first".
+- The pending queue lists the most recently saved edit first (a resubmitted edit moves to the top). Its date column now reads **Last edited**.
+- The same order applies to the next edit opened after a decision, and to the pending-edit lists on the review, translation and rewrite pages. The approved and rejected tabs are unchanged (latest reviewed first).
+- Tests: 1 new. No migration.
+
 ## 2026-11-29 — Post approved translations
 
 - User prompt: "after approving an edited translation, it should take user to the approved translation so user can post it / also add a button to post to all channels".
