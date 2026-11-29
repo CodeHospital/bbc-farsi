@@ -10,7 +10,7 @@ on a different, GPU-equipped machine).
 
 ## Tech Stack
 
-- **Ruby** 3.3.8 / **Rails** 8
+- **Ruby** 3.3.14 / **Rails** 8
 - **SQLite3** (development/test) / **PostgreSQL** (production, via the `database_url` credential) — database
 - **DB-backed task queue** + standalone worker client — LLM work
 - **Solid Cache** — `Rails.cache` store
@@ -24,7 +24,7 @@ on a different, GPU-equipped machine).
 
 ## Requirements
 
-- Ruby 3.3.8 (see `.ruby-version`)
+- Ruby 3.3.14 (see `.ruby-version`)
 - Bundler
 - SQLite3
 - [Ollama](https://ollama.com) running locally
@@ -546,7 +546,10 @@ Admins and editors *without* the flag review the queue at
 edit shows a word-level diff (removed words struck through in red, added words
 in green) plus a side-by-side view. A warning appears when the live text
 changed after the edit was submitted. **Approve & publish** applies the change
-(the PaperTrail version is attributed to the author). **Reject** discards it.
+(the PaperTrail version is attributed to the author). Approving a translation
+edit opens that translation, ready to post (**📣 Post to all channels** queues it
+on every enabled channel, or pick channels one by one); approving a rewrite edit
+moves on to the next pending edit. **Reject** discards it.
 Both accept an optional note to the author. Restricted editors see their own
 edits (pending/approved/rejected, with reviewer notes) under **My Edits**.
 The flag is ignored for admins. AI actions (rerun/refine/activate/archive,

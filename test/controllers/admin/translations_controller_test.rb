@@ -245,6 +245,44 @@ class Admin::TranslationsControllerTest < ActionDispatch::IntegrationTest
     assert_select ".alert-danger"
   end
 
+  test "post to all channels queues the translation on every enabled channel" do
+    translation = translation_with(title: "Broadcast")
+    enabled_channels = [ create_channel(name: "First"), create_channel(name: "Second", channel_id: "@second") ]
+    disabled_channel = create_channel(name: "Off", channel_id: "@off", enabled: false)
+
+    post post_to_all_channels_admin_translation_path(translation)
+
+    assert_redirected_to admin_translation_path(translation)
+    assert_equal enabled_channels.map(&:id).sort, translation.telegram_posts.where(status: "pending").pluck(:telegram_channel_id).sort
+    assert_not translation.telegram_posts.exists?(telegram_channel: disabled_channel)
+    assert_match "First", flash[:notice]
+    assert_match "Second", flash[:notice]
+  end
+
+  test "post to all channels without an enabled channel explains why nothing happened" do
+    translation = translation_with(title: "Nowhere")
+
+    post post_to_all_channels_admin_translation_path(translation)
+
+    assert_redirected_to admin_translation_path(translation)
+    assert_equal "No enabled channels to post to.", flash[:alert]
+  end
+
+  test "show offers post to all channels until every channel has the translation" do
+    translation = translation_with(title: "Button")
+    create_channel
+    stub_article_image_lookup
+
+    get admin_translation_path(translation)
+    assert_select "form[action=?] button:not([disabled])", post_to_all_channels_admin_translation_path(translation)
+
+    Publisher.post_to_all_channels(translation)
+    get admin_translation_path(translation)
+    assert_select "form[action=?] button[disabled]", post_to_all_channels_admin_translation_path(translation)
+  ensure
+    restore_article_image_lookup
+  end
+
   private
 
   def translation_with(title:, article_status: "pending", **attrs)

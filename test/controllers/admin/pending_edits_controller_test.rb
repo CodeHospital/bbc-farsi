@@ -70,9 +70,27 @@ class Admin::PendingEditsControllerTest < ActionDispatch::IntegrationTest
     assert_select "ins.diff-insert", text: "جدید"
 
     post approve_admin_pending_edit_path(pending_edit), params: { review_note: "OK" }
-    assert_redirected_to admin_pending_edits_path
+    assert_redirected_to admin_translation_path(@translation)
     assert_equal "عنوان جدید", @translation.reload.translated_title
     assert pending_edit.reload.approved?
+  end
+
+  test "approving a translation edit goes to that translation even with more edits queued" do
+    approved_edit = PendingEdit.submit(@translation, author: @restricted_editor, attributes: { translated_title: "عنوان جدید" })
+    PendingEdit.submit(create_translation, author: @restricted_editor, attributes: { translated_title: "دیگری" })
+    log_in_as
+
+    post approve_admin_pending_edit_path(approved_edit)
+    assert_redirected_to admin_translation_path(@translation)
+  end
+
+  test "approving a rewrite edit moves on to the review queue" do
+    pending_edit = PendingEdit.submit(create_rewrite(attrs: { content: "Old content." }), author: @restricted_editor,
+                                      attributes: { content: "New content." })
+    log_in_as
+
+    post approve_admin_pending_edit_path(pending_edit)
+    assert_redirected_to admin_pending_edits_path
   end
 
   test "reviewer rejects" do

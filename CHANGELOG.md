@@ -2,6 +2,19 @@
 
 All notable changes to this project will be documented in this file.
 
+## 2026-11-29 — Post approved translations
+
+- User prompt: "after approving an edited translation, it should take user to the approved translation so user can post it / also add a button to post to all channels".
+- Approving a translation edit now opens that translation. Approving a rewrite edit and rejecting any edit still move on through the review queue.
+- The translation page has a new **📣 Post to all channels** button. It queues the translation on every enabled channel, on the usual posting schedule. It is disabled once every channel has the translation posted or queued.
+- New route and action `post_to_all_channels`, using the existing `Publisher.post_to_all_channels`.
+- Tests: 5 new, 1 updated. No migration.
+
+## 2026-11-29 — Ruby 3.3.14
+
+- Ruby upgraded to 3.3.14 (security release; fixes CVE-2026-132825, a critical remote code execution flaw in earlier 3.3 versions).
+- Updated: `.ruby-version`, `.tool-versions`, `Dockerfile`, `README.md`, `config/deploy.yml`.
+
 ## [Unreleased]
 
 ### Changed — Story circles show a news picture

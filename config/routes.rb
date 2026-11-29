@@ -77,6 +77,7 @@ Rails.application.routes.draw do
           post :activate
           post :refine
           post :post_to_channel
+          post :post_to_all_channels
           post :archive
           post :unarchive
           post :toggle_manual_edit

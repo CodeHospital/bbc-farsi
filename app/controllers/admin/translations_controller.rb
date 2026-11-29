@@ -1,7 +1,7 @@
 class Admin::TranslationsController < Admin::BaseController
   include Pagy::Method
 
-  before_action :set_translation, only: %i[show edit update rerun activate refine post_to_channel archive unarchive toggle_manual_edit]
+  before_action :set_translation, only: %i[show edit update rerun activate refine post_to_channel post_to_all_channels archive unarchive toggle_manual_edit]
 
   # Whitelisted sort keys -> SQL column expressions (guards against injection).
   SORT_COLUMNS = {
@@ -134,6 +134,18 @@ class Admin::TranslationsController < Admin::BaseController
     redirect_back fallback_location: admin_translation_path(@translation),
                   notice: (result.message if result.success?),
                   alert:  (result.message unless result.success?)
+  end
+
+  def post_to_all_channels
+    results = Publisher.post_to_all_channels(@translation)
+    if results.empty?
+      return redirect_back(fallback_location: admin_translation_path(@translation), alert: "No enabled channels to post to.")
+    end
+
+    succeeded_results, failed_results = results.partition(&:success?)
+    redirect_back fallback_location: admin_translation_path(@translation),
+                  notice: succeeded_results.map(&:message).join(" ").presence,
+                  alert:  failed_results.map(&:message).join(" ").presence
   end
 
   private

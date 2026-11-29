@@ -125,6 +125,16 @@
 </div>
 
 <h5>Post to channel</h5>
+<% if @telegram_channels.any? %>
+  <% every_channel_covered = (@telegram_channels.map(&:id) - @posted_channel_ids - @queued_channel_ids).empty? %>
+  <%= button_to "📣 Post to all channels",
+        post_to_all_channels_admin_translation_path(@translation),
+        method: :post,
+        class: "btn btn-success",
+        form: { class: "mb-2" },
+        disabled: every_channel_covered,
+        title: (every_channel_covered ? "Already posted or queued on every channel" : nil) %>
+<% end %>
 <div class="row g-2">
   <% @telegram_channels.each do |channel| %>
     <div class="col-auto">

@@ -19,7 +19,7 @@ DEPENDENCIES
   sentry-ruby
 
 RUBY VERSION
-   ruby 3.3.8p144
+   ruby 3.3.14
 
 BUNDLED WITH
    2.7.2

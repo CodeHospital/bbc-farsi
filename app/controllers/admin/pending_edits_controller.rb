@@ -25,7 +25,7 @@ class Admin::PendingEditsController < Admin::BaseController
 
   def approve
     @pending_edit.approve!(reviewer: current_user, note: params[:review_note])
-    redirect_to next_review_path, notice: "Edit approved and published."
+    redirect_to approved_edit_path, notice: "Edit approved and published."
   rescue PendingEdit::NotPending, ActiveRecord::RecordInvalid => error
     redirect_to admin_pending_edit_path(@pending_edit), alert: "Not approved: #{error.message}"
   end
@@ -54,6 +54,13 @@ class Admin::PendingEditsController < Admin::BaseController
   end
 
   def set_pending_edit = @pending_edit = visible_pending_edits.find(params[:id])
+
+  # An approved translation is ready to post, so show it (with its posting
+  # buttons). Other approvals continue through the review queue.
+  def approved_edit_path
+    editable = @pending_edit.editable
+    editable.is_a?(Translation) ? admin_translation_path(editable) : next_review_path
+  end
 
   # After a decision, jump straight to the oldest remaining pending edit so a
   # reviewer can work through the queue; back to the list when it's empty.
