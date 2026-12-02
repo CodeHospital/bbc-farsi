@@ -2,6 +2,14 @@
 
 All notable changes to this project will be documented in this file.
 
+## 2026-12-02 — Fix 503s on the public site
+
+- User prompt: "main website is giving 503 now, can we improve it?"
+- Every public page loaded the full list of published stories from Solid Cache. Each web process now keeps one copy in memory (`StoryPool`), checked for changes every 30 seconds, and only one request rebuilds it at a time.
+- New and edited stories can take about 30 seconds to appear in lists.
+- Docker health check timeout raised from 5 to 10 seconds, so a short slowdown is less likely to take the site offline.
+- Tests: 5 new. No migration.
+
 ## 2026-11-29 — Pending edits: latest first
 
 - User prompt: "pending edits should be sorted by latest edit first".

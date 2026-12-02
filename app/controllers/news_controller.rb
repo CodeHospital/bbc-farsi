@@ -492,34 +492,12 @@ class NewsController < ApplicationController
   # Completed, non-archived translations that actually have Persian text.
   # Refinements are ordinary Translation rows (prompt_name "refine"), so they
   # naturally appear here once completed.
-  def published_translations
-    Translation.completed
-      .where.not(translated_title: [ nil, "" ])
-      .where(archived: false)
-      .includes(article: :feed)
-  end
+  def published_translations = StoryPool.published_translations.includes(article: :feed)
 
   # One story per article: the most recently created completed translation,
-  # so a finished refinement supersedes the translation it improved.
-  #
-  # The result drives every page's chrome and is expensive (loads every
-  # published translation + its article/feed, then sorts in Ruby), yet only
-  # changes when a translation or article row changes. Cache it in
-  # Rails.cache (Solid Cache) keyed on a cheap content version so it
-  # invalidates the moment the underlying data does (and never serves stale
-  # data longer than the short TTL backstop). The pool is language-agnostic —
-  # the edition only affects which fields the views read off each story.
-  def latest_translation_per_article
-    Rails.cache.fetch(story_pool_cache_key, expires_in: 10.days) do
-      published_translations
-        .order(created_at: :desc)
-        .group_by(&:article_id)
-        .map { |_article_id, versions| versions.first }
-        .reject { |translation| translation.article.archived? }
-        .sort_by { |translation| translation.article.published_at || translation.created_at }
-        .reverse
-    end
-  end
+  # so a finished refinement supersedes the translation it improved. Shared,
+  # read-only, and at most ~30 seconds behind the database (see StoryPool).
+  def latest_translation_per_article = StoryPool.stories
 
   # Increment priority on every pending Task tied to this article's rewrites or
   # translations so the worker picks them up sooner when readers click through.
@@ -554,19 +532,5 @@ class NewsController < ApplicationController
         .map { |_, versions| versions.first }
         .first(30)
     end
-  end
-
-  # A content version for the story pool: the newest translation/article
-  # timestamps plus the published-translation count. Any new translation,
-  # refinement, archive toggle, or article edit moves at least one of these,
-  # busting the cache (cheap MAX/COUNT aggregates — no row loading).
-  def story_pool_cache_key
-    published = Translation.completed.where(archived: false)
-    [
-      "news/story-pool",
-      published.maximum(:updated_at)&.to_f,
-      published.count,
-      Article.maximum(:updated_at)&.to_f
-    ]
   end
 end
