@@ -137,14 +137,34 @@ class TelegramPosterTest < ActiveSupport::TestCase
     assert_includes photo_options[:caption], "<b>عنوان فارسی</b>"
   end
 
-  test "sends photo then full text when the message exceeds the caption limit" do
-    @translation.translated_body = "خ" * 2000
-    calls = record_api_calls(image_url: "https://ichef.bbci.co.uk/a.jpg")
+test "drops trailing paragraphs so a long message stays in one photo post" do
+  @translation.translated_body = (1..10).map { |i| "پاراگراف #{i} " + ("خ" * 150) }.join("\n\n")
+  calls = record_api_calls(image_url: "https://ichef.bbci.co.uk/a.jpg")
 
-    assert_equal [ :send_photo, :send_message ], calls.map(&:first)
-    assert_not calls.first.last.key?(:caption)
-    assert_includes calls.last.last[:text], "<b>عنوان فارسی</b>"
-  end
+  assert_equal [ :send_photo ], calls.map(&:first)
+  caption = calls.first.last[:caption]
+  assert_operator caption.length, :<=, TelegramPoster::MAX_CAPTION_LENGTH
+  assert_includes caption, "پاراگراف 1 "
+  assert_not_includes caption, "پاراگراف 10"
+  assert_includes caption, "https://bbc.co.uk/news/1"
+  assert_includes caption, "follow @khabarestan for more"
+end
+
+test "cuts a single over-long paragraph so the caption still fits" do
+  @translation.translated_body = "خ" * 2000
+  calls = record_api_calls(image_url: "https://ichef.bbci.co.uk/a.jpg")
+
+  assert_equal [ :send_photo ], calls.map(&:first)
+  assert_operator calls.first.last[:caption].length, :<=, TelegramPoster::MAX_CAPTION_LENGTH
+end
+
+test "sends the full untrimmed text when the photo is rejected" do
+  @translation.translated_body = "خ" * 2000
+  calls = record_api_calls(image_url: "https://ichef.bbci.co.uk/a.jpg", photo_error: true)
+
+  assert_equal [ :send_photo, :send_message ], calls.map(&:first)
+  assert_includes calls.last.last[:text], "خ" * 2000
+end
 
   test "falls back to text only when the photo is rejected" do
     calls = record_api_calls(image_url: "https://ichef.bbci.co.uk/a.jpg", photo_error: true)

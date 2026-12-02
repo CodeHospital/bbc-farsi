@@ -122,19 +122,35 @@ class BotApiPosterTest < ActiveSupport::TestCase
     end
   end
 
-  test "sends photo then full text when over the caption limit, and falls back to text if the photo fails" do
-    @translation.translated_body = "خ" * 2000
-    photo_url = "https://tapi.bale.ai/bot999:bale-token/sendPhoto"
-    stub_request(:post, photo_url).to_return(status: 400, body: { ok: false, description: "bad image" }.to_json, headers: JSON_HEADERS)
-    stub_request(:post, BALE_SEND_URL).to_return(status: 200, body: { ok: true, result: {} }.to_json, headers: JSON_HEADERS)
+test "long text is shortened into the photo caption and sent as one post" do
+  @translation.translated_body = (1..10).map { |i| "پاراگراف #{i} " + ("خ" * 150) }.join("\n\n")
+  photo_url = "https://tapi.bale.ai/bot999:bale-token/sendPhoto"
+  stub_request(:post, photo_url).to_return(status: 200, body: { ok: true, result: {} }.to_json, headers: JSON_HEADERS)
 
-    ArticleImageFetcher.stub(:call, "https://ichef.bbci.co.uk/a.jpg") do
-      BotApiPoster.new.post(translation: @translation, channel: @bale_channel)
-    end
-
-    assert_requested(:post, photo_url, times: 1)
-    assert_requested(:post, BALE_SEND_URL, times: 1)
+  ArticleImageFetcher.stub(:call, "https://ichef.bbci.co.uk/a.jpg") do
+    BotApiPoster.new.post(translation: @translation, channel: @bale_channel)
   end
+
+  assert_requested(:post, photo_url, times: 1) do |request|
+    caption = JSON.parse(request.body)["caption"]
+    caption.length <= BotApiPoster::MAX_CAPTION_LENGTH && caption.include?("پاراگراف 1 ") && !caption.include?("پاراگراف 10")
+  end
+  assert_not_requested(:post, BALE_SEND_URL)
+end
+
+test "falls back to the full text if the photo fails" do
+  @translation.translated_body = "خ" * 2000
+  photo_url = "https://tapi.bale.ai/bot999:bale-token/sendPhoto"
+  stub_request(:post, photo_url).to_return(status: 400, body: { ok: false, description: "bad image" }.to_json, headers: JSON_HEADERS)
+  stub_request(:post, BALE_SEND_URL).to_return(status: 200, body: { ok: true, result: {} }.to_json, headers: JSON_HEADERS)
+
+  ArticleImageFetcher.stub(:call, "https://ichef.bbci.co.uk/a.jpg") do
+    BotApiPoster.new.post(translation: @translation, channel: @bale_channel)
+  end
+
+  assert_requested(:post, photo_url, times: 1)
+  assert_requested(:post, BALE_SEND_URL, times: 1) { |request| JSON.parse(request.body)["text"].include?("خ" * 2000) }
+end
 
   private
 

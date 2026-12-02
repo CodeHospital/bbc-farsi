@@ -20,24 +20,28 @@ class BotApiPoster
   class Error < StandardError; end
 
   def post(translation:, channel:)
-    message_text = message_text_for(translation, channel)
-    image_url    = ArticleImageFetcher.call(translation.article, resolve: true)
+    image_url = ArticleImageFetcher.call(translation.article, resolve: true)
+    full_text = message_text_for(translation, channel)
 
-    return call_api(channel, "sendMessage", text_payload(channel, message_text)) unless image_url
+    return call_api(channel, "sendMessage", text_payload(channel, full_text)) unless image_url
 
-    caption_fits = message_text.length <= MAX_CAPTION_LENGTH
+    # The body is shortened (whole paragraphs from the end first) so the text
+    # fits the photo caption and both stay in one post.
+    caption_text = message_text_for(translation, channel, limit: MAX_CAPTION_LENGTH)
+    caption_fits = caption_text.length <= MAX_CAPTION_LENGTH
     photo_payload = { chat_id: channel.channel_id, photo: image_url }
-    photo_payload.merge!(caption_payload(channel, message_text)) if caption_fits
+    photo_payload.merge!(caption_payload(channel, caption_text)) if caption_fits
 
     begin
       photo_result = call_api(channel, "sendPhoto", photo_payload)
     rescue StandardError => photo_error
       # Best-effort: if the provider can't take the photo, the news still goes out as text.
       Rails.logger.warn "BotApiPoster: photo failed for channel #{channel.id}, sending text only: #{photo_error.message}"
-      return call_api(channel, "sendMessage", text_payload(channel, message_text))
+      return call_api(channel, "sendMessage", text_payload(channel, full_text))
     end
 
-    caption_fits ? photo_result : call_api(channel, "sendMessage", text_payload(channel, message_text))
+    # Only when the title, link and footer alone overflow the caption.
+    caption_fits ? photo_result : call_api(channel, "sendMessage", text_payload(channel, full_text))
   end
 
   private
@@ -59,9 +63,9 @@ class BotApiPoster
     raise Error, "#{channel.provider_label} #{api_method} failed (HTTP #{response.code}): #{error_description}"
   end
 
-  def message_text_for(translation, channel)
-    channel.effective_message_format == "html" ? html_message(translation, channel) : plain_message(translation, channel)
-  end
+def message_text_for(translation, channel, limit: MAX_MESSAGE_LENGTH)
+  channel.effective_message_format == "html" ? html_message(translation, channel, limit) : plain_message(translation, channel, limit)
+end
 
   def text_payload(channel, message_text)
     { chat_id: channel.channel_id, text: message_text }.merge(parse_mode_payload(channel))
@@ -75,36 +79,22 @@ class BotApiPoster
     channel.effective_message_format == "html" ? { parse_mode: "HTML" } : {}
   end
 
-  def plain_message(translation, channel)
+  def plain_message(translation, channel, limit)
     header = "📢 #{ShareHashtags.append_to(translation.translated_title, translation.article)}\n\n"
     footer = "\n\n\n#{article_link(translation)}#{channel.footer_block}"
-    body_budget = MAX_MESSAGE_LENGTH - header.length - footer.length
+    body   = CaptionFit.body(translation.translated_body, limit - header.length - footer.length)
 
-    "#{header}#{translation.translated_body.to_s.truncate([ body_budget, 0 ].max)}#{footer}"
+    "#{header}#{body}#{footer}"
   end
 
-  def html_message(translation, channel)
+  def html_message(translation, channel, limit)
     hashtags = ShareHashtags.for(translation.article)
     header = "📢 <b>#{escape(translation.translated_title)}</b>#{hashtags.empty? ? '' : " #{escape(hashtags)}"}\n\n"
     footer = "\n\n\n#{escape(article_link(translation))}#{escape(channel.footer_block)}"
-    body_budget = [ MAX_MESSAGE_LENGTH - header.length - footer.length, 0 ].max
+    # Measured on the escaped text so an HTML entity is never cut in half.
+    body   = CaptionFit.body(translation.translated_body, limit - header.length - footer.length) { |text| escape(text).length }
 
-    "#{header}#{escaped_body_within(translation.translated_body.to_s, body_budget)}#{footer}"
-  end
-
-  # Truncates the *raw* body until its escaped form fits, so an HTML entity
-  # (&amp; etc.) is never cut in half — a broken entity makes the provider
-  # reject the whole message. Shrinks the raw budget in proportion to how far
-  # over the escaped text is (escaping can grow a char up to 6x, e.g. `"` →
-  # `&quot;`), always by at least one char so the loop terminates.
-  def escaped_body_within(raw_body, budget)
-    raw_budget = budget
-    loop do
-      escaped_body = escape(raw_body.truncate(raw_budget))
-      return escaped_body if escaped_body.length <= budget || raw_budget <= 0
-
-      raw_budget = [ raw_budget * budget / escaped_body.length, raw_budget - 1 ].min
-    end
+    "#{header}#{escape(body)}#{footer}"
   end
 
   def article_link(translation) = translation.article.url.to_s.split("?").first
