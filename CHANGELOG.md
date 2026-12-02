@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## 2026-12-02 — Tag article links
+
+- User prompt: "the article count in tags page should link to articles of that tag, we need links to both languages".
+- Each tag's article count on the admin Tags page has **FA** and **EN** links to its public tag pages. Tags without articles have none.
+- Tests: 2 new. No migration.
+
 ## 2026-12-02 — Anonymous article reports
 
 - User prompt: "visitors should be able to report articles for moderation anonymously, but make sure bots and crawlers cannot abuse it".

@@ -60,7 +60,15 @@
             <td dir="rtl"><%= tag.name_fa || content_tag(:span, "missing", class: "text-muted") %></td>
             <td><%= tag.name_en || content_tag(:span, "missing", class: "text-muted") %></td>
           <% end %>
-          <td class="text-end"><%= tag.articles_count %></td>
+          <td class="text-end text-nowrap">
+            <%= tag.articles_count %>
+            <% if tag.articles_count.positive? %>
+              <%= link_to "FA", portal_route(:news_tag, id: tag.seo_param), target: "_blank", rel: "noopener",
+                    class: "ms-2", title: "Articles with this tag on the Persian site" %>
+              <%= link_to "EN", portal_route(:news_tag, id: tag.seo_param, lang: "en"), target: "_blank", rel: "noopener",
+                    class: "ms-1", title: "Articles with this tag on the English site" %>
+            <% end %>
+          </td>
           <td class="text-end">
             <% if can_edit_tags %>
               <%= button_to "Delete", admin_tag_path(tag), method: :delete, class: "btn btn-sm btn-outline-danger",

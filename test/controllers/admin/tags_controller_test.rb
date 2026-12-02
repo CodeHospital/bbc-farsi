@@ -74,4 +74,41 @@ class Admin::TagsControllerTest < ActionDispatch::IntegrationTest
 
     assert_equal "Irann", wrong.reload.name_en
   end
+
+  test "a used tag links to its Persian and English pages, an unused one does not" do
+    log_in_as
+    used = Tag.create!(name_fa: "ایران", name_en: "Iran")
+    persian_only = Tag.create!(name_fa: "اقتصاد")
+    unused = Tag.create!(name_en: "Unused")
+    create_article.tags << [ used, persian_only ]
+
+    get admin_tags_path
+
+    [ used, persian_only ].each do |tag|
+      [ news_tag_path(id: tag.seo_param), news_tag_path(id: tag.seo_param, lang: "en") ].each do |path|
+        assert_select "#tag_#{tag.id} a[href=?]", path, 1
+      end
+    end
+    assert_select "#tag_#{unused.id} a", 0
+
+    get news_tag_path(id: persian_only.seo_param, lang: "en")
+    assert_response :success
+  end
+
+  test "tag links use the public site when the admin has its own domain" do
+    stub_llmarkt_config(app_base_url: "https://www.example.test")
+    stub_split_hosts(admin_base_url: "https://admin.example.test")
+    host! "admin.example.test"
+    https!
+    log_in_as
+    tag = Tag.create!(name_en: "Iran")
+    create_article.tags << tag
+
+    get admin_tags_path
+
+    assert_select "#tag_#{tag.id} a[href=?]", "https://www.example.test/tag/#{tag.seo_param}"
+    assert_select "#tag_#{tag.id} a[href=?]", "https://www.example.test/en/tag/#{tag.seo_param}"
+  ensure
+    restore_llmarkt_config
+  end
 end
