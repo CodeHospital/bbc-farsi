@@ -10,7 +10,22 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.0].define(version: 2026_12_02_000001) do
+ActiveRecord::Schema[8.0].define(version: 2026_12_02_000002) do
+  create_table "article_reports", force: :cascade do |t|
+    t.integer "article_id", null: false
+    t.string "reason", null: false
+    t.text "details"
+    t.string "edition", limit: 2, default: "fa", null: false
+    t.string "status", default: "open", null: false
+    t.integer "reviewer_id"
+    t.datetime "reviewed_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["article_id"], name: "index_article_reports_on_article_id"
+    t.index ["reviewer_id"], name: "index_article_reports_on_reviewer_id"
+    t.index ["status", "created_at"], name: "index_article_reports_on_status_and_created_at"
+  end
+
   create_table "article_tags", force: :cascade do |t|
     t.integer "article_id", null: false
     t.integer "tag_id", null: false
@@ -384,6 +399,8 @@ ActiveRecord::Schema[8.0].define(version: 2026_12_02_000001) do
     t.index ["item_type", "item_id"], name: "index_versions_on_item_type_and_item_id"
   end
 
+  add_foreign_key "article_reports", "articles"
+  add_foreign_key "article_reports", "users", column: "reviewer_id"
   add_foreign_key "article_tags", "articles"
   add_foreign_key "article_tags", "tags"
   add_foreign_key "article_views", "articles"

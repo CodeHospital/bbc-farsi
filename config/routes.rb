@@ -96,6 +96,9 @@ Rails.application.routes.draw do
         end
       end
 
+      # Anonymous reader reports awaiting review.
+      resources :article_reports, only: %i[index update]
+
       # Bilingual article tags (admins and unrestricted editors).
       resources :tags, only: %i[index create update destroy]
 
@@ -216,6 +219,9 @@ Rails.application.routes.draw do
     get  "edit/:token",        to: "guest_edits#show",   as: :guest_edit
     post "edit/:token",        to: "guest_edits#create"
     get  "edit/:token/thanks", to: "guest_edits#thanks", as: :guest_edit_thanks
+
+    # Anonymous reader reports. POST only (see ReportGuard).
+    post "report/:article_id", to: "article_reports#create", as: :article_report, constraints: { article_id: /\d+/ }
 
     # Public-facing site (no auth): latest translated/refined news, magazine style.
     # The (:lang) optional segment makes `lang: "en"` a URL path prefix (/en/…)

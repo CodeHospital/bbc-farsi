@@ -114,6 +114,16 @@
             <% end %>
           <% end %>
         </li>
+        <% if current_user&.can_review_edits? %>
+          <li class="nav-item">
+            <%= link_to admin_article_reports_path, class: "nav-link d-flex align-items-center #{'active' if controller_name == 'article_reports'}" do %>
+              <span><i class="bi bi-flag"></i> Reports</span>
+              <% if open_article_report_count.positive? %>
+                <span class="badge bg-warning text-dark ms-auto"><%= open_article_report_count %></span>
+              <% end %>
+            <% end %>
+          </li>
+        <% end %>
         <li class="nav-item">
           <%= link_to admin_tags_path, class: "nav-link #{'active' if controller_name == 'tags'}" do %>
             <i class="bi bi-tags"></i> Tags

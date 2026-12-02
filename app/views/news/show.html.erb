@@ -148,6 +148,8 @@
   </article>
 <% end %>
 
+<%= render "news/report_form", article: @article %>
+
 <script>
   document.querySelectorAll("[data-copy-link]").forEach(function (button) {
     button.addEventListener("click", function () {

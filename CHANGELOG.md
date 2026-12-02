@@ -2,6 +2,14 @@
 
 All notable changes to this project will be documented in this file.
 
+## 2026-12-02 — Anonymous article reports
+
+- User prompt: "visitors should be able to report articles for moderation anonymously, but make sure bots and crawlers cannot abuse it".
+- Article pages have a report form; editors review reports under **Reports** in the admin. Reports never change an article.
+- Abuse protection (`ReportGuard`): single-use signed token, browser puzzle, honeypot, and limits per visitor, article and site. No IP address is stored with a report.
+- The privacy page describes it in both languages.
+- **Migration:** `create_article_reports`.
+
 ## 2026-12-02 — Tag renames stick
 
 - User prompt: "admin should be able to edit a tag, the update should be versioned, so all future tags of previous value be updated to the latest value".

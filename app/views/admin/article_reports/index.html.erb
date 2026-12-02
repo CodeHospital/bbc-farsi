@@ -1,0 +1,42 @@
+<h2 class="mb-3">Reader Reports</h2>
+<p class="text-muted">Anonymous reports from readers. They never change an article: open it to edit or archive it.</p>
+
+<ul class="nav nav-tabs mb-3">
+  <% ArticleReport::STATUSES.each do |status| %>
+    <li class="nav-item">
+      <%= link_to admin_article_reports_path(status:), class: "nav-link #{'active' if @status == status}" do %>
+        <%= status.capitalize %> <span class="badge bg-secondary"><%= @status_counts[status] || 0 %></span>
+      <% end %>
+    </li>
+  <% end %>
+</ul>
+
+<% if @reports.empty? %>
+  <p class="text-muted">No <%= @status %> reports.</p>
+<% else %>
+  <table class="table table-hover align-middle">
+    <thead><tr><th>Article</th><th>Reason</th><th>Details</th><th>Edition</th><th>Reported</th><th></th></tr></thead>
+    <tbody>
+      <% @reports.each do |report| %>
+        <tr id="report_<%= report.id %>">
+          <td><%= link_to report.article.title.to_s.truncate(80), admin_article_path(report.article) %></td>
+          <td><%= report.reason.humanize %></td>
+          <td dir="auto" style="white-space:pre-wrap;word-break:break-word"><%= report.details %></td>
+          <td><%= report.edition %></td>
+          <td class="text-nowrap">
+            <small><%= report.created_at.strftime("%b %d, %Y %H:%M") %></small>
+            <% if report.reviewer %><div class="small text-muted">by <%= report.reviewer.username %></div><% end %>
+          </td>
+          <td class="text-nowrap">
+            <% { "resolved" => "Resolve", "dismissed" => "Dismiss", "open" => "Reopen" }.each do |status, label| %>
+              <% next if status == report.status || (report.status != "open" && status != "open") %>
+              <%= button_to label, admin_article_report_path(report), method: :patch, params: { status: },
+                    class: "btn btn-sm btn-outline-primary", form_class: "d-inline" %>
+            <% end %>
+          </td>
+        </tr>
+      <% end %>
+    </tbody>
+  </table>
+  <%= render "admin/shared/pagination", pagy: @pagy %>
+<% end %>
