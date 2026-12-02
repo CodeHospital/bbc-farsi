@@ -1,102 +1,182 @@
-<%= form_with model: [:admin, channel] do |f| %>
-  <% channel.errors.full_messages.each do |msg| %>
-    <div class="alert alert-danger"><%= msg %></div>
+<% all_providers = TelegramChannel::PROVIDERS.keys.join(" ") %>
+<%= form_with model: [:admin, channel], data: { controller: "channel-form" } do |f| %>
+  <% if channel.errors.any? %>
+    <div class="alert alert-danger">
+      <strong>Couldn't save this channel:</strong>
+      <ul class="mb-0 mt-1">
+        <% channel.errors.full_messages.each do |msg| %><li><%= msg %></li><% end %>
+      </ul>
+    </div>
   <% end %>
-  <div class="mb-3">
-    <%= f.label :name, class: "form-label" %>
-    <%= f.text_field :name, class: "form-control", placeholder: "e.g. Khabarestan Main" %>
+
+  <div class="row g-4">
+    <div class="col-lg-8">
+
+      <%# 1 — Identity + provider %>
+      <div class="card shadow-sm mb-4">
+        <div class="card-header bg-body fw-semibold"><i class="bi bi-broadcast me-1"></i> Channel</div>
+        <div class="card-body">
+          <div class="row g-3">
+            <div class="col-md-6">
+              <%= f.label :name, class: "form-label" %>
+              <%= f.text_field :name, class: "form-control", placeholder: "e.g. Khabarestan Main" %>
+              <div class="form-text">Only shown in the admin.</div>
+            </div>
+            <div class="col-md-6">
+              <%= f.label :provider, class: "form-label" %>
+              <%= f.select :provider, TelegramChannel::PROVIDERS.map { |provider, settings| [ settings[:label], provider ] },
+                    {}, class: "form-select",
+                    data: { channel_form_target: "provider", action: "channel-form#update" } %>
+            </div>
+          </div>
+
+          <div class="alert alert-light border small mt-3 mb-0">
+            <div data-channel-form-target="section" data-providers="telegram bale custom">
+              Create a bot on the messenger and add it as an <strong>admin of the channel</strong>.
+              Posts go to <code>&lt;API base URL&gt;/bot&lt;token&gt;/sendMessage</code>.
+              <span data-channel-form-target="section" data-providers="telegram">Telegram posts use HTML formatting.</span>
+              <span data-channel-form-target="section" data-providers="bale">Bale posts go out as plain text.</span>
+            </div>
+            <div data-channel-form-target="section" data-providers="whatsapp">
+              <strong>WhatsApp Cloud API.</strong> WhatsApp only delivers to people who
+              messaged you in the last 24 hours.
+            </div>
+            <div data-channel-form-target="section" data-providers="instagram">
+              <strong>Instagram Graph API.</strong> Articles without an image can't be posted.
+            </div>
+            <div data-channel-form-target="section" data-providers="tiktok">
+              <strong>TikTok Content Posting API (photo posts).</strong> Articles without an image
+              can't be posted. Verify <code><%= AppHosts.public_base_url %>/media/</code> as a URL
+              prefix in the TikTok developer portal.
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <%# 2 — Credentials %>
+      <div class="card shadow-sm mb-4">
+        <div class="card-header bg-body fw-semibold"><i class="bi bi-key me-1"></i> Credentials</div>
+        <div class="card-body">
+          <div class="mb-3">
+            <%= f.label :token, class: "form-label" do %>
+              <span data-channel-form-target="text"
+                    data-text-for-telegram="Bot token" data-text-for-bale="Bot token" data-text-for-custom="Bot token"
+                    data-text-for-whatsapp="Permanent access token" data-text-for-instagram="Access token"
+                    data-text-for-tiktok="Refresh token">Bot token / access token</span>
+            <% end %>
+            <%= f.text_field :token, class: "form-control font-monospace", placeholder: "123456:ABC-...", autocomplete: "off" %>
+            <div class="form-text">
+              <span data-channel-form-target="section" data-providers="whatsapp">Meta system-user token.</span>
+              <span data-channel-form-target="section" data-providers="instagram">Needs the <code>instagram_content_publish</code> permission.</span>
+              <span data-channel-form-target="section" data-providers="tiktok">Replaced automatically when TikTok rotates it.</span>
+            </div>
+          </div>
+
+          <div class="mb-3">
+            <%= f.label :channel_id, class: "form-label" do %>
+              <span data-channel-form-target="text"
+                    data-text-for-whatsapp="Recipient" data-text-for-instagram="Instagram account ID"
+                    data-text-for-tiktok="TikTok handle (optional)">Channel ID</span>
+            <% end %>
+            <%= f.text_field :channel_id, class: "form-control font-monospace", autocomplete: "off",
+                  placeholder: "@mychannel or -100...",
+                  data: { channel_form_target: "placeholder",
+                          placeholder_for_whatsapp: "+4917… or group ID",
+                          placeholder_for_instagram: "17841400000000000",
+                          placeholder_for_tiktok: "@handle" } %>
+            <div class="form-text">
+              <span data-channel-form-target="section" data-providers="whatsapp">Recipient phone number, or a WhatsApp group ID.</span>
+              <span data-channel-form-target="section" data-providers="instagram">The Instagram professional account ID.</span>
+              <span data-channel-form-target="section" data-providers="tiktok">For display only.</span>
+            </div>
+          </div>
+
+          <div data-channel-form-target="section" data-providers="whatsapp" class="mb-3">
+            <%= f.label :account_id, "WhatsApp phone-number ID (sender)", class: "form-label" %>
+            <%= f.text_field :account_id, class: "form-control font-monospace", placeholder: "e.g. 106540352242922" %>
+          </div>
+
+          <div data-channel-form-target="section" data-providers="tiktok" class="row g-3">
+            <div class="col-md-6">
+              <%= f.label :client_key, "TikTok client key", class: "form-label" %>
+              <%= f.text_field :client_key, class: "form-control font-monospace" %>
+            </div>
+            <div class="col-md-6">
+              <%= f.label :client_secret, "TikTok client secret", class: "form-label" %>
+              <%= f.password_field :client_secret, class: "form-control font-monospace", autocomplete: "new-password",
+                    placeholder: channel.client_secret.present? ? "•••••••• (saved — leave blank to keep)" : "" %>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <%# 3 — Endpoint (advanced) %>
+      <div class="card shadow-sm mb-4">
+        <div class="card-header bg-body fw-semibold"><i class="bi bi-hdd-network me-1"></i> Endpoint</div>
+        <div class="card-body">
+          <div class="row g-3">
+            <div data-channel-form-target="section" data-providers="custom" class="col-md-6">
+              <%= f.label :custom_provider_name, "Provider name", class: "form-label" %>
+              <%= f.text_field :custom_provider_name, class: "form-control", placeholder: "e.g. My Messenger" %>
+            </div>
+            <div class="col-12">
+              <%= f.label :api_base_url, "API base URL", class: "form-label" %>
+              <%= f.url_field :api_base_url, class: "form-control font-monospace",
+                    placeholder: channel.custom? ? "https://api.example.com" : (channel.effective_api_base_url || "https://api.example.com") %>
+              <div class="form-text">
+                <span data-channel-form-target="section" data-providers="custom">Required. Without the <code>/bot&lt;token&gt;</code> part.</span>
+                <span data-channel-form-target="section" data-providers="telegram bale whatsapp instagram tiktok">
+                  Optional — leave blank for the official endpoint, or point at a self-hosted Bot API server /
+                  a different Graph API version (<code>https://graph.facebook.com/v23.0</code>).
+                </span>
+              </div>
+            </div>
+            <div data-channel-form-target="section" data-providers="custom" class="col-md-6">
+              <%= f.label :message_format, "Message format", class: "form-label" %>
+              <%= f.select :message_format,
+                    [ [ "Plain text (works everywhere)", "plain" ], [ "HTML (bold title; provider must support parse_mode HTML)", "html" ] ],
+                    { include_blank: "Provider default" }, class: "form-select" %>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <%# 4 — Footer %>
+      <div class="card shadow-sm mb-4">
+        <div class="card-header bg-body fw-semibold"><i class="bi bi-text-paragraph me-1"></i> Post footer</div>
+        <div class="card-body">
+          <%= f.text_area :footer, rows: 2, class: "form-control",
+                value: channel.new_record? && channel.footer.nil? ? "follow @mychannel for more" : channel.footer,
+                placeholder: "follow @mychannel for more" %>
+          <div class="form-text">Appended after the article link in every post to this channel. Leave blank for no footer.</div>
+        </div>
+      </div>
+    </div>
+
+    <%# Sidebar: status + actions %>
+    <div class="col-lg-4">
+      <div class="position-sticky" style="top: 1rem;">
+        <div class="card shadow-sm mb-4">
+          <div class="card-header bg-body fw-semibold"><i class="bi bi-toggles me-1"></i> Status</div>
+          <div class="card-body">
+            <div class="form-check form-switch mb-3">
+              <%= f.check_box :enabled, class: "form-check-input", role: "switch" %>
+              <%= f.label :enabled, class: "form-check-label" %>
+              <div class="form-text mt-0">Disabled channels are paused: nothing is sent.</div>
+            </div>
+            <div class="form-check form-switch">
+              <%= f.check_box :autopost, class: "form-check-input", role: "switch" %>
+              <%= f.label :autopost, "Autopost new translations", class: "form-check-label" %>
+              <div class="form-text mt-0">Post new translations here automatically.</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="d-grid gap-2">
+          <%= f.submit class: "btn btn-primary" %>
+          <%= link_to "Cancel", admin_telegram_channels_path, class: "btn btn-outline-secondary" %>
+        </div>
+      </div>
+    </div>
   </div>
-  <div class="mb-3">
-    <%= f.label :provider, class: "form-label" %>
-    <%= f.select :provider, TelegramChannel::PROVIDERS.map { |provider, settings| [ settings[:label], provider ] },
-          {}, class: "form-select" %>
-    <div class="form-text">
-      <strong>Telegram, Bale, other Telegram-compatible API:</strong> create the
-      bot on that messenger and add it as an admin of the channel
-      (<code>&lt;API base URL&gt;/bot&lt;token&gt;/sendMessage</code>).
-      Telegram posts use HTML formatting; Bale posts go out as plain text.
-    </div>
-    <ul class="form-text ps-3 mb-0">
-      <li><strong>WhatsApp</strong> (Cloud API): Token = permanent access token
-        (Meta system user); Account ID = the sender's phone-number ID; Channel ID =
-        recipient phone number (e.g. <code>+4917…</code>) or a WhatsApp group ID.
-        WhatsApp only delivers to people who messaged you in the last 24 hours.</li>
-      <li><strong>Instagram</strong> (Graph API): Token = access token with
-        <code>instagram_content_publish</code>; Channel ID = the Instagram
-        professional account ID. Articles without an image can't be posted.</li>
-      <li><strong>TikTok</strong> (Content Posting API, photo posts): Token = the
-        <em>refresh</em> token; Client key/secret = your TikTok app's; Channel ID =
-        your @handle (optional). Verify <code><%= AppHosts.public_base_url %>/media/</code>
-        as a URL prefix in the TikTok developer portal. Articles without an image can't be posted.</li>
-    </ul>
-  </div>
-  <fieldset class="border rounded p-3 mb-3">
-    <legend class="fs-6 w-auto px-1 mb-0">Provider details</legend>
-    <div class="form-text mb-2">
-      Required for <strong>Other Telegram-compatible API</strong>. For every
-      other provider, leave blank to use the official endpoint, or set the API
-      base URL to point at e.g. a self-hosted Telegram Bot API server or a
-      different Graph API version (<code>https://graph.facebook.com/v23.0</code>).
-    </div>
-    <div class="mb-2">
-      <%= f.label :custom_provider_name, "Provider name", class: "form-label" %>
-      <%= f.text_field :custom_provider_name, class: "form-control", placeholder: "e.g. My Messenger" %>
-    </div>
-    <div class="mb-2">
-      <%= f.label :api_base_url, "API base URL", class: "form-label" %>
-      <%= f.url_field :api_base_url, class: "form-control font-monospace",
-            placeholder: channel.custom? ? "https://api.example.com" : (channel.effective_api_base_url || "https://api.example.com") %>
-      <div class="form-text">Without the <code>/bot&lt;token&gt;</code> part.</div>
-    </div>
-    <div>
-      <%= f.label :message_format, "Message format", class: "form-label" %>
-      <%= f.select :message_format,
-            [ [ "Plain text (works everywhere)", "plain" ], [ "HTML (bold title; provider must support parse_mode HTML)", "html" ] ],
-            { include_blank: "Provider default" }, class: "form-select" %>
-      <div class="form-text">Only used by Other Telegram-compatible API channels.</div>
-    </div>
-  </fieldset>
-  <div class="mb-3">
-    <%= f.label :token, "Bot Token / Access Token", class: "form-label" %>
-    <%= f.text_field :token, class: "form-control font-monospace", placeholder: "123456:ABC-..." %>
-    <div class="form-text">TikTok: the refresh token (it is replaced automatically when TikTok rotates it).</div>
-  </div>
-  <div class="mb-3">
-    <%= f.label :channel_id, "Channel ID", class: "form-label" %>
-    <%= f.text_field :channel_id, class: "form-control", placeholder: "@mychannel or -100..." %>
-    <div class="form-text">WhatsApp: recipient phone number or group ID. Instagram: account ID. TikTok: @handle (optional).</div>
-  </div>
-  <fieldset class="border rounded p-3 mb-3">
-    <legend class="fs-6 w-auto px-1 mb-0">WhatsApp / TikTok details</legend>
-    <div class="mb-2">
-      <%= f.label :account_id, "WhatsApp phone-number ID", class: "form-label" %>
-      <%= f.text_field :account_id, class: "form-control font-monospace", placeholder: "e.g. 106540352242922" %>
-    </div>
-    <div class="mb-2">
-      <%= f.label :client_key, "TikTok client key", class: "form-label" %>
-      <%= f.text_field :client_key, class: "form-control font-monospace" %>
-    </div>
-    <div>
-      <%= f.label :client_secret, "TikTok client secret", class: "form-label" %>
-      <%= f.password_field :client_secret, class: "form-control font-monospace", autocomplete: "new-password",
-            placeholder: channel.client_secret.present? ? "•••••••• (saved — leave blank to keep)" : "" %>
-    </div>
-  </fieldset>
-  <div class="mb-3">
-    <%= f.label :footer, class: "form-label" %>
-    <%= f.text_area :footer, rows: 2, class: "form-control",
-          value: channel.new_record? && channel.footer.nil? ? "follow @mychannel for more" : channel.footer,
-          placeholder: "follow @mychannel for more" %>
-    <div class="form-text">Appended after the article link in every post to this channel. Leave blank for no footer.</div>
-  </div>
-  <div class="form-check mb-2">
-    <%= f.check_box :enabled, class: "form-check-input" %>
-    <%= f.label :enabled, class: "form-check-label" %>
-  </div>
-  <div class="form-check mb-3">
-    <%= f.check_box :autopost, class: "form-check-input" %>
-    <%= f.label :autopost, "Enable autoposting (post new translations automatically)", class: "form-check-label" %>
-  </div>
-  <%= f.submit class: "btn btn-primary" %>
-  <%= link_to "Cancel", admin_telegram_channels_path, class: "btn btn-outline-secondary ms-2" %>
 <% end %>

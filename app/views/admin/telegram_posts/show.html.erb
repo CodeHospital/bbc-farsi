@@ -13,6 +13,10 @@
           class: "btn btn-sm btn-outline-danger ms-auto",
           form: { data: { turbo_confirm: "Cancel this scheduled post?" } } %>
   <% end %>
+  <% if @post.status == "error" %>
+    <%= button_to "Retry", retry_admin_telegram_post_path(@post), method: :patch,
+          class: "btn btn-sm btn-outline-primary ms-auto" %>
+  <% end %>
 </div>
 
 <div class="card mb-3">

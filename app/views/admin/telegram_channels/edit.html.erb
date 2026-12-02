@@ -1,2 +1,14 @@
-<h2 class="mb-3">Edit Channel: <%= @channel.name %></h2>
+<div class="d-flex align-items-center justify-content-between mb-4">
+  <div>
+    <h2 class="mb-1">Edit channel</h2>
+    <div class="text-muted">
+      <%= @channel.name %>
+      <span class="badge text-bg-secondary ms-1"><%= @channel.provider_label %></span>
+      <% unless @channel.enabled? %><span class="badge text-bg-warning ms-1">Paused</span><% end %>
+    </div>
+  </div>
+  <%= link_to admin_telegram_channels_path, class: "btn btn-sm btn-outline-secondary" do %>
+    <i class="bi bi-arrow-left"></i> All channels
+  <% end %>
+</div>
 <%= render "form", channel: @channel %>

@@ -102,6 +102,26 @@ class Admin::TelegramPostsControllerTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "retry puts a failed post back in the queue and clears its error" do
+    post_record = TelegramPost.create!(translation: create_translation, telegram_channel: @channel, status: "error", error_message: "boom")
+
+    get admin_telegram_posts_path(view: "history")
+    assert_select "form[action=?]", retry_admin_telegram_post_path(post_record)
+
+    patch retry_admin_telegram_post_path(post_record)
+    assert_equal "pending", post_record.reload.status
+    assert_nil post_record.error_message
+    assert_equal "Post added back to the queue.", flash[:notice]
+  end
+
+  test "retry refuses a post that did not fail" do
+    posted = TelegramPost.create!(translation: create_translation, telegram_channel: @channel, status: "posted", posted_at: 1.hour.ago)
+
+    patch retry_admin_telegram_post_path(posted)
+    assert_equal "posted", posted.reload.status
+    assert_equal "Only failed posts can be retried.", flash[:alert]
+  end
+
   test "a cancelled post can be queued again manually" do
     translation = create_translation
     TelegramPost.create!(translation:, telegram_channel: @channel, status: "cancelled")

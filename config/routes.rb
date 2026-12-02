@@ -109,7 +109,10 @@ Rails.application.routes.draw do
       end
 
       resources :telegram_posts, only: %i[index show] do
-        member { patch :cancel }
+        member do
+          patch :cancel
+          patch :retry
+        end
       end
 
       resources :ollama_servers, only: %i[index new create edit update destroy] do

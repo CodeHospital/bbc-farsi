@@ -39,6 +39,19 @@ class Admin::TelegramPostsController < Admin::BaseController
     end
   end
 
+  # Puts a failed post back in the queue. Only "error" can be retried; the
+  # conditional UPDATE keeps a double click (or another admin) from racing.
+  def retry
+    post = TelegramPost.find(params[:id])
+    requeued = TelegramPost.where(id: post.id, status: "error").update_all(status: "pending", error_message: nil, updated_at: Time.current) == 1
+
+    if requeued
+      redirect_back_or_to admin_telegram_posts_path(view: "scheduled"), notice: "Post added back to the queue."
+    else
+      redirect_back_or_to admin_telegram_posts_path(view: "history"), alert: "Only failed posts can be retried."
+    end
+  end
+
   private
 
   def load_scheduled
