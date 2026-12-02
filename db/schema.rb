@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.0].define(version: 2026_11_25_000001) do
+ActiveRecord::Schema[8.0].define(version: 2026_12_02_000001) do
   create_table "article_tags", force: :cascade do |t|
     t.integer "article_id", null: false
     t.integer "tag_id", null: false
@@ -246,6 +246,16 @@ ActiveRecord::Schema[8.0].define(version: 2026_11_25_000001) do
     t.index ["key_hash"], name: "index_solid_cache_entries_on_key_hash", unique: true
   end
 
+  create_table "tag_aliases", force: :cascade do |t|
+    t.integer "tag_id", null: false
+    t.string "language", limit: 2, null: false
+    t.string "name", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["language", "name"], name: "index_tag_aliases_on_language_and_name", unique: true
+    t.index ["tag_id"], name: "index_tag_aliases_on_tag_id"
+  end
+
   create_table "tags", force: :cascade do |t|
     t.string "name_fa"
     t.string "name_en"
@@ -392,6 +402,7 @@ ActiveRecord::Schema[8.0].define(version: 2026_11_25_000001) do
   add_foreign_key "prompt_versions", "users"
   add_foreign_key "prompts", "prompt_versions", column: "current_prompt_version_id"
   add_foreign_key "rewrites", "articles"
+  add_foreign_key "tag_aliases", "tags"
   add_foreign_key "telegram_admin_notifications", "translations"
   add_foreign_key "telegram_posts", "telegram_channels"
   add_foreign_key "telegram_posts", "translations"

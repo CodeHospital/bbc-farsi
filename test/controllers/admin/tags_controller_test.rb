@@ -50,4 +50,28 @@ class Admin::TagsControllerTest < ActionDispatch::IntegrationTest
     assert_nil tag.reload.name_en
     assert_equal "You don't have permission to edit tags.", flash[:alert]
   end
+
+  test "merging moves articles to the existing tag and retires the wrong name" do
+    log_in_as
+    correct = Tag.create!(name_fa: "ایران", name_en: "Iran")
+    wrong = Tag.create!(name_en: "Irann")
+    article = create_article
+    article.tags << wrong
+
+    patch admin_tag_path(wrong), params: { tag: { name_fa: "", name_en: "Iran" }, merge: "1" }
+
+    refute Tag.exists?(wrong.id)
+    assert_includes article.reload.tags, correct
+    assert_equal correct, Tag.resolve(name_en: "Irann")
+  end
+
+  test "renaming to a taken name without merge changes nothing" do
+    log_in_as
+    Tag.create!(name_en: "Iran")
+    wrong = Tag.create!(name_en: "Irann")
+
+    patch admin_tag_path(wrong), params: { tag: { name_en: "Iran" } }
+
+    assert_equal "Irann", wrong.reload.name_en
+  end
 end

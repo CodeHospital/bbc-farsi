@@ -2,6 +2,14 @@
 
 All notable changes to this project will be documented in this file.
 
+## 2026-12-02 — Tag renames stick
+
+- User prompt: "admin should be able to edit a tag, the update should be versioned, so all future tags of previous value be updated to the latest value".
+- Renaming a tag records the old name (`tag_aliases`). AI or manual tagging with an old name now uses the current tag.
+- A tag can be merged into an existing one: type its name and tick **Merge if taken**.
+- The migration also records past renames from the version history.
+- Tests: 6 new. **Migration:** `create_tag_aliases`.
+
 ## 2026-12-02 — Fix 503s on the public site
 
 - User prompt: "main website is giving 503 now, can we improve it?"

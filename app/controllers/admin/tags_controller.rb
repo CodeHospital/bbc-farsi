@@ -1,5 +1,6 @@
 # Bilingual article tags: list, search, add, rename (Persian and English
-# names) and delete. Deleting a tag removes it from every article.
+# names), merge and delete. Renaming keeps the old name pointing at the tag (see
+# TagAlias). Deleting a tag removes it from every article.
 class Admin::TagsController < Admin::BaseController
   include Pagy::Method
 
@@ -30,7 +31,10 @@ class Admin::TagsController < Admin::BaseController
   end
 
   def update
-    if @tag.update(tag_params)
+    @tag.assign_attributes(tag_params)
+    return merge if params[:merge] == "1" && @tag.name_owners.any?
+
+    if @tag.save
       redirect_back fallback_location: admin_tags_path, notice: "Tag “#{@tag.display_name}” updated."
     else
       redirect_back fallback_location: admin_tags_path, alert: @tag.errors.full_messages.to_sentence
@@ -43,6 +47,26 @@ class Admin::TagsController < Admin::BaseController
   end
 
   private
+
+  # Renaming to a name another tag owns, with "merge" ticked.
+  def merge
+    owners = @tag.name_owners
+    if owners.many?
+      return redirect_back fallback_location: admin_tags_path,
+                           alert: "Those names belong to two different tags. Merge one name at a time."
+    end
+
+    target = owners.first
+    new_names = { name_fa: @tag.name_fa, name_en: @tag.name_en }
+    @tag.restore_attributes
+    old_name = @tag.display_name
+    Tag.transaction do
+      @tag.merge_into!(target)
+      target.complete_names(**new_names)
+    end
+    redirect_back fallback_location: admin_tags_path, notice: "Tag “#{old_name}” merged into “#{target.display_name}”."
+  end
+
 
   def set_tag = @tag = Tag.find(params[:id])
   def tag_params = params.require(:tag).permit(:name_fa, :name_en)
