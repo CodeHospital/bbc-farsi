@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.0].define(version: 2026_12_02_000002) do
+ActiveRecord::Schema[8.0].define(version: 2026_12_03_000001) do
   create_table "article_reports", force: :cascade do |t|
     t.integer "article_id", null: false
     t.string "reason", null: false
@@ -261,6 +261,56 @@ ActiveRecord::Schema[8.0].define(version: 2026_12_02_000002) do
     t.index ["key_hash"], name: "index_solid_cache_entries_on_key_hash", unique: true
   end
 
+  create_table "story_animation_runs", force: :cascade do |t|
+    t.date "day", null: false
+    t.datetime "starts_at", null: false
+    t.datetime "ends_at", null: false
+    t.datetime "planned_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["day"], name: "index_story_animation_runs_on_day", unique: true
+    t.index ["ends_at"], name: "index_story_animation_runs_on_ends_at"
+  end
+
+  create_table "story_animation_settings", force: :cascade do |t|
+    t.string "send_time", limit: 5, default: "00:00", null: false
+    t.string "time_zone", default: "Asia/Tehran", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+  end
+
+  create_table "story_animation_views", force: :cascade do |t|
+    t.integer "story_animation_id", null: false
+    t.date "day", null: false
+    t.integer "count", default: 0, null: false
+    t.index ["day"], name: "index_story_animation_views_on_day"
+    t.index ["story_animation_id", "day"], name: "index_story_animation_views_on_story_animation_id_and_day", unique: true
+    t.index ["story_animation_id"], name: "index_story_animation_views_on_story_animation_id"
+  end
+
+  create_table "story_animations", force: :cascade do |t|
+    t.integer "story_animation_run_id", null: false
+    t.string "bubble_key", null: false
+    t.string "name", null: false
+    t.integer "part", default: 1, null: false
+    t.integer "total_parts", default: 1, null: false
+    t.integer "position", null: false
+    t.json "translation_ids", null: false
+    t.string "status", default: "pending", null: false
+    t.boolean "published", default: true, null: false
+    t.string "file_key"
+    t.integer "story_count", default: 0, null: false
+    t.integer "attempts", default: 0, null: false
+    t.text "error_message"
+    t.datetime "claimed_at"
+    t.datetime "sent_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["status"], name: "index_story_animations_on_status"
+    t.index ["story_animation_run_id", "bubble_key", "part"], name: "index_story_animations_on_run_bubble_part", unique: true
+    t.index ["story_animation_run_id"], name: "index_story_animations_on_story_animation_run_id"
+  end
+
   create_table "tag_aliases", force: :cascade do |t|
     t.integer "tag_id", null: false
     t.string "language", limit: 2, null: false
@@ -419,6 +469,8 @@ ActiveRecord::Schema[8.0].define(version: 2026_12_02_000002) do
   add_foreign_key "prompt_versions", "users"
   add_foreign_key "prompts", "prompt_versions", column: "current_prompt_version_id"
   add_foreign_key "rewrites", "articles"
+  add_foreign_key "story_animation_views", "story_animations"
+  add_foreign_key "story_animations", "story_animation_runs"
   add_foreign_key "tag_aliases", "tags"
   add_foreign_key "telegram_admin_notifications", "translations"
   add_foreign_key "telegram_posts", "telegram_channels"

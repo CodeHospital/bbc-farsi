@@ -23,6 +23,13 @@ namespace :bbc do
     puts "Fetched #{result[:feed_count]} scheduled feed(s), ingested #{result[:new_count]} new article(s)."
   end
 
+  desc "Make the latest due story videos now and send them to the admin bot"
+  task story_animation: :environment do
+    run = StoryAnimationRun.plan!(StoryAnimationSetting.current.last_due_at)
+    StoryAnimationMaker.make_pending
+    puts "#{run.day}: #{run.story_animations.reload.group_by(&:status).transform_values(&:size)}"
+  end
+
   desc "Store lead images (og:image, else feed image) for articles not resolved yet. RETRY_MISSING=1 first re-queues articles still without an image"
   task resolve_images: :environment do
     if ENV["RETRY_MISSING"] == "1"

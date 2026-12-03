@@ -16,7 +16,7 @@
 # Running several copies (cron + poller, several Puma workers, several
 # containers) is safe: each sweep claims its rows with a conditional UPDATE
 # before doing anything — FeedIngestor.claim_scheduled_fetch,
-# Publisher.deliver_pending!, ArticleImageResolver.
+# Publisher.deliver_pending!, ArticleImageResolver, StoryAnimation#claim!.
 module BackgroundPollers
   module_function
 
@@ -33,7 +33,13 @@ module BackgroundPollers
 
     # Resolves articles' lead images in the background, never in a visitor's
     # request (ArticleImageResolver).
-    Poller.new(name: "ArticleImageScheduler", interval: 2.minutes, sweep: -> { ArticleImageResolver.resolve_pending })
+    Poller.new(name: "ArticleImageScheduler", interval: 2.minutes, sweep: -> { ArticleImageResolver.resolve_pending }),
+
+    # Draws each new story's picture (StoryPicture).
+    Poller.new(name: "StoryPictureScheduler", interval: 2.minutes, sweep: -> { StoryPicture.generate_pending }),
+
+    # Makes the daily story videos at the time set in the admin.
+    Poller.new(name: "StoryAnimationScheduler", interval: 5.minutes, sweep: -> { StoryAnimationMaker.run_due })
   ].freeze
 
   # A poller counts as stalled once it has missed this many intervals.

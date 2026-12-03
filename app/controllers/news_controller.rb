@@ -39,6 +39,7 @@ class NewsController < ApplicationController
     # A feed's own page lists everything it has published, however old.
     stories = fresh_front_page_stories(stories) unless @feed
     @featured, @rest = posted_first_featured_selection(stories)
+    @story_animations = StoryAnimation.front_page unless @feed || @category || english_edition?
 
     # On the homepage, group the remaining stories into category blocks like a
     # magazine front page; a category page is just a flat list.

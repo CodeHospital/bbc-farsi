@@ -152,6 +152,11 @@
           <% end %>
         </li>
         <li class="nav-item">
+          <%= link_to admin_story_animations_path, class: "nav-link #{'active' if controller_name == 'story_animations'}" do %>
+            <i class="bi bi-film"></i> Story Videos
+          <% end %>
+        </li>
+        <li class="nav-item">
           <%= link_to admin_analytics_path, class: "nav-link #{'active' if controller_name == 'analytics'}" do %>
             <i class="bi bi-bar-chart-line"></i> Analytics
           <% end %>

@@ -2,6 +2,17 @@
 
 All notable changes to this project will be documented in this file.
 
+## 2026-12-03 — Story pictures and daily videos
+
+- User prompts: "can we generate a picture of every story? and at 12 am we make an animation of all stories in the story group and send the animation file to the admin bot so admin can share it with others"; "one video for each bubble, the time can be configured in admin, allow admin to see the animations and views for each day, also publish it in main page too".
+- Each new Persian story gets a tall picture (`StoryPicture`), kept for 3 days.
+- Every day each story bubble becomes an MP4 (`StoryAnimationMaker`), sent to the admin bot and shown on the Persian front page. Over 50 stories becomes several parts. Files are kept for 30 days. `bin/rails bbc:story_animation` runs it by hand.
+- **Story Videos** in the admin: time and time zone, videos and views per day, hide or retry a video.
+- A video is hidden from the site if one of its stories is unpublished.
+- New system packages in the Docker image: libvips and ffmpeg. New gem: ruby-vips. Vazirmatn font (OFL) added.
+- **Migration:** `create_story_animations`.
+
+
 ## 2026-12-02 — Tag cloud
 
 - User prompt: "can we have a Tag cloud page".

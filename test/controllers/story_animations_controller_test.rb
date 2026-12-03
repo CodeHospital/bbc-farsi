@@ -1,0 +1,101 @@
+require "test_helper"
+
+class StoryAnimationsControllerTest < ActionDispatch::IntegrationTest
+  BROWSER = { "User-Agent" => "Mozilla/5.0 Safari" }.freeze
+  setup do
+    StoryAnimation.directory = Pathname(Dir.mktmpdir)
+    @story = create_translation(rewrite: create_rewrite(article: create_article(attrs: { published_at: Time.current })))
+    run = StoryAnimationRun.create!(day: Date.yesterday, starts_at: 1.day.ago, ends_at: Time.current, planned_at: Time.current)
+    @animation = run.story_animations.create!(bubble_key: "posted", name: "خواندنی‌ها", position: 0, status: "done",
+                                             translation_ids: [ @story.id ], file_key: "1-abc", story_count: 1)
+    File.write(@animation.video_path, "0123456789")
+    File.write(@animation.poster_path, "jpg")
+  end
+
+  teardown do
+    FileUtils.rm_rf(StoryAnimation.directory)
+    StoryAnimation.directory = nil
+  end
+
+  test "the Persian front page shows the videos, other pages don't" do
+    get root_path
+    assert_select ".story-videos video[src=?]", video_path, 1
+    get en_root_path
+    assert_select ".story-videos", 0
+    get category_path(category: "technology")
+    assert_select ".story-videos", 0
+  end
+
+  test "serves the video whole and in ranges" do
+    get video_path
+    assert_response :success
+    assert_equal [ "video/mp4", "0123456789" ], [ response.media_type, response.body ]
+
+    get video_path, headers: { "Range" => "bytes=2-4" }
+    assert_response :partial_content
+    assert_equal [ "234", "bytes 2-4/10" ], [ response.body, response.headers["Content-Range"] ]
+
+    get story_video_poster_path(id: @animation.id, key: "1-abc")
+    assert_equal "image/jpeg", response.media_type
+  end
+
+  test "hidden, withdrawn and wrongly addressed videos are not served" do
+    get story_video_path(id: @animation.id, key: "guess")
+    assert_response :not_found
+    @story.archive!
+    get video_path
+    assert_response :not_found
+    @story.unarchive!
+    @animation.update!(published: false)
+    get video_path
+    assert_response :not_found
+    post story_video_view_path(id: @animation.id), headers: BROWSER
+    assert_response :not_found
+  end
+
+  test "counts plays per day, but not bots or a repeat visitor" do
+    Rails.stub(:cache, ActiveSupport::Cache::MemoryStore.new) do
+      2.times { post story_video_view_path(id: @animation.id), headers: BROWSER }
+      post story_video_view_path(id: @animation.id), headers: { "User-Agent" => "Googlebot/2.1" }
+      post story_video_view_path(id: @animation.id), headers: BROWSER.merge("REMOTE_ADDR" => "203.0.113.9")
+    end
+    assert_response :no_content
+    assert_equal [ [ Date.current, 2 ] ], StoryAnimationView.pluck(:day, :count)
+  end
+
+  test "admin sees videos and views, sets the time, hides and shows" do
+    log_in_as
+    StoryAnimationView.create!(story_animation: @animation, day: Date.current, count: 7)
+    get admin_story_animations_path
+    assert_select "#story_animation_#{@animation.id}", /7 views/
+    assert_select ".daily-views td", "7"
+    get video_admin_story_animation_path(@animation)
+    assert_equal "0123456789", response.body
+
+    patch settings_admin_story_animations_path, params: { story_animation_setting: { send_time: "21:15", time_zone: "Europe/Berlin" } }
+    assert_equal [ "21:15", "Europe/Berlin" ], StoryAnimationSetting.current.then { |s| [ s.send_time, s.time_zone ] }
+    patch settings_admin_story_animations_path, params: { story_animation_setting: { send_time: "25:00", time_zone: "UTC" } }
+    assert_response :unprocessable_entity
+
+    patch admin_story_animation_path(@animation), params: { published: "0" }
+    assert_not @animation.reload.published?
+    @animation.update!(status: "failed", attempts: 3)
+    post retry_admin_story_animation_path(@animation)
+    assert_equal [ "pending", 0 ], [ @animation.reload.status, @animation.attempts ]
+  end
+
+  test "only admins change settings, and visitors see nothing in the admin" do
+    get video_admin_story_animation_path(@animation)
+    assert_redirected_to admin_login_path
+    log_in_as(create_editor_user)
+    get admin_story_animations_path
+    assert_response :success
+    assert_select "form[action=?]", settings_admin_story_animations_path, 0
+    patch settings_admin_story_animations_path, params: { story_animation_setting: { send_time: "21:15", time_zone: "UTC" } }
+    assert_equal 0, StoryAnimationSetting.count
+  end
+
+  private
+
+  def video_path = story_video_path(id: @animation.id, key: "1-abc")
+end

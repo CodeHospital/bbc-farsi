@@ -1,0 +1,71 @@
+<h2 class="mb-3">Story Videos</h2>
+<p class="text-muted">One video per story bubble, made every day, sent to the admin bot and shown on the Persian front page.</p>
+
+<div class="row g-4 mb-4">
+  <% if current_user.admin? %>
+    <div class="col-md-6">
+      <div class="card h-100"><div class="card-body">
+        <h3 class="h6">Daily time</h3>
+        <%= form_with model: @setting, url: settings_admin_story_animations_path, method: :patch, scope: :story_animation_setting, class: "row g-2" do |f| %>
+          <div class="col-5"><%= f.time_field :send_time, value: @setting.send_time, class: "form-control", required: true, aria: { label: "Time" } %></div>
+          <div class="col-7"><%= f.select :time_zone, StoryAnimationSetting::TIME_ZONES, {}, class: "form-select", aria: { label: "Time zone" } %></div>
+          <% @setting.errors.full_messages.each do |message| %><div class="text-danger small"><%= message %></div><% end %>
+          <div class="col-12"><%= f.submit "Save time", class: "btn btn-primary btn-sm" %></div>
+        <% end %>
+        <p class="text-muted small mt-2 mb-0">Videos cover the news since the last set. If you pick a time that passed less than 6 hours ago, and that day has no videos yet, they are made right away.</p>
+      </div></div>
+    </div>
+  <% end %>
+  <div class="col-md-6">
+    <div class="card h-100"><div class="card-body">
+      <h3 class="h6">Views on the site, last <%= @daily_views.size %> days (UTC)</h3>
+      <table class="table table-sm mb-0 daily-views">
+        <% @daily_views.each do |day, count| %>
+          <tr><td><%= day.iso8601 %></td><td class="text-end"><%= count %></td></tr>
+        <% end %>
+      </table>
+    </div></div>
+  </div>
+</div>
+
+<% if @runs.empty? %>
+  <div class="alert alert-info">No videos yet.</div>
+<% end %>
+<% @runs.each do |run| %>
+  <% animations = run.story_animations %>
+  <h3 class="h5 mt-4"><%= run.day.iso8601 %>
+    <small class="text-muted"><%= pluralize(animations.size, "video") %>, <%= pluralize(animations.sum { |animation| @views[animation.id] || 0 }, "view") %></small>
+  </h3>
+  <div class="row g-3">
+    <% animations.each do |animation| %>
+      <div class="col-6 col-md-4 col-xl-3" id="story_animation_<%= animation.id %>">
+        <div class="card h-100">
+          <% if animation.file_key %>
+            <video controls playsinline preload="none" class="card-img-top" style="aspect-ratio: 9/16; background: #111"
+                   poster="<%= poster_admin_story_animation_path(animation) %>" src="<%= video_admin_story_animation_path(animation) %>"></video>
+          <% end %>
+          <div class="card-body p-2 small">
+            <strong dir="auto"><%= animation.title %></strong><br>
+            <%= pluralize(animation.story_count, "story") %> · <strong><%= pluralize(@views[animation.id] || 0, "view") %></strong><br>
+            <span class="badge bg-<%= { "done" => "success", "failed" => "danger" }.fetch(animation.status, "secondary") %>"><%= animation.status %></span>
+            <% if animation.sent_at %><span class="badge bg-info text-dark">sent to bot</span><% end %>
+            <% unless animation.published? %><span class="badge bg-warning text-dark">hidden</span><% end %>
+            <% if animation.error_message.present? %><div class="text-danger text-break"><%= animation.error_message.truncate(200) %></div><% end %>
+            <% if current_user.admin? %>
+              <div class="d-flex gap-1 mt-2">
+                <% if animation.file_key %>
+                  <%= button_to (animation.published? ? "Hide from site" : "Show on site"), admin_story_animation_path(animation),
+                        method: :patch, params: { published: animation.published? ? "0" : "1" }, class: "btn btn-outline-secondary btn-sm" %>
+                <% end %>
+                <% if animation.status == "failed" %>
+                  <%= button_to "Try again", retry_admin_story_animation_path(animation), class: "btn btn-outline-primary btn-sm" %>
+                <% end %>
+              </div>
+            <% end %>
+          </div>
+        </div>
+      </div>
+    <% end %>
+  </div>
+<% end %>
+<%= render "admin/shared/pagination", pagy: @pagy %>

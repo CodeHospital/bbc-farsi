@@ -99,6 +99,16 @@ Rails.application.routes.draw do
       # Anonymous reader reports awaiting review.
       resources :article_reports, only: %i[index update]
 
+      # Daily story videos.
+      resources :story_animations, only: %i[index update] do
+        member do
+          get  :video
+          get  :poster
+          post :retry
+        end
+        collection { patch :settings }
+      end
+
       # Bilingual article tags (admins and unrestricted editors).
       resources :tags, only: %i[index create update destroy]
 
@@ -213,6 +223,11 @@ Rails.application.routes.draw do
     # An article's lead image served from our own host — TikTok only pulls
     # images from verified domains (see ArticleImagesController / TiktokPoster).
     get "media/articles/:id/image", to: "article_images#show", as: :article_image, format: false
+
+    # Daily story videos (StoryAnimationsController).
+    get  "media/story-videos/:id/:key.mp4", to: "story_animations#video",  as: :story_video,        format: false
+    get  "media/story-videos/:id/:key.jpg", to: "story_animations#poster", as: :story_video_poster, format: false
+    post "media/story-videos/:id/view",     to: "story_animations#view",   as: :story_video_view,   format: false
 
     # Public "magic link" for proposing an edit to one article without an
     # account (see EditLink / GuestEditsController).

@@ -71,6 +71,10 @@ gem "kamal", require: false
 # Add HTTP asset caching/compression and X-Sendfile acceleration to Puma [https://github.com/basecamp/thruster/]
 gem "thruster", require: false
 
+# Draws story pictures (StoryPicture). Needs the libvips system library, so it
+# is only loaded where pictures are drawn.
+gem "ruby-vips", "~> 2.2", require: false
+
 # PostgreSQL is the production database (connected via DATABASE_URL).
 group :production do
   gem "pg", "~> 1.5"
