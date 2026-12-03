@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## 2026-12-02 — Tag cloud
+
+- User prompt: "can we have a Tag cloud page".
+- New public page `/tags` (and `/en/tags`) with the 100 most used tags, bigger for more stories. Feed tags are left out. Refreshed every 10 minutes; linked from the footer and sitemap.
+- Tests: 4 new. No migration.
+
 ## 2026-12-02 — Tag article links
 
 - User prompt: "the article count in tags page should link to articles of that tag, we need links to both languages".

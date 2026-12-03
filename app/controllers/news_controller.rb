@@ -19,7 +19,7 @@ class NewsController < ApplicationController
   STORY_WINDOW = 24.hours
 
   before_action :set_news_lang
-  before_action :load_chrome, only: %i[index show search tag terms privacy]
+  before_action :load_chrome, only: %i[index show search tag tags terms privacy]
 
   # A bad/old slug and an archived (unpublished) translation both raise this —
   # `published_translations`/`Article.not_archived` already exclude archived
@@ -131,6 +131,11 @@ class NewsController < ApplicationController
     @image_urls = ArticleImageFetcher.call_many(@results.map(&:article))
     # Each item lists its own tags, linking tag pages to one another.
     @tags_by_article = TagGenerator.tag_records_by_article(@results.map { |story| story.article.id }, language: @news_lang)
+  end
+
+  # GET /tags (and /en/tags) — the most used tags, sized by story count.
+  def tags
+    @tag_cloud = TagCloud.entries(@all_stories.map(&:article_id).to_set, language: @news_lang)
   end
 
   # GET /terms and /privacy (and /en/…) — static legal pages; the copy lives in

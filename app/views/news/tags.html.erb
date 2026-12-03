@@ -1,0 +1,22 @@
+<%# Tag cloud: the most used tags, bigger = more stories (TagCloud). %>
+<% content_for :title,       "#{news_ui(:tag_cloud_title)} — #{news_ui(:site_name)}" %>
+<% content_for :description, news_ui(:tag_cloud_description) %>
+<% content_for :canonical,   news_tags_url %>
+<% content_for :robots, "noindex, follow" if @tag_cloud.empty? %>
+
+<h1 class="block-title mb-3" style="--cat: #555"><span><%= news_ui(:tag_cloud_title) %></span></h1>
+
+<% if @tag_cloud.empty? %>
+  <p class="text-muted"><%= news_ui(:tag_cloud_empty) %></p>
+<% else %>
+  <p class="text-muted"><%= news_ui(:tag_cloud_hint) %></p>
+  <ul class="tag-cloud list-unstyled d-flex flex-wrap align-items-baseline" style="gap:.5rem 1.1rem;line-height:1.5">
+    <% @tag_cloud.each do |entry| %>
+      <% count = english_edition? ? entry.count : to_persian_digits(entry.count) %>
+      <li>
+        <%= link_to news_tag_path(id: entry.seo_param), rel: "tag", class: "level-#{entry.level}",
+              style: "font-size:#{0.75 + entry.level * 0.25}rem;color:inherit;text-decoration:none;overflow-wrap:anywhere" do %><%= entry.name %> <small class="text-muted" style="font-size:.75rem"><%= count %></small><% end %>
+      </li>
+    <% end %>
+  </ul>
+<% end %>

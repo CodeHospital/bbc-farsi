@@ -233,6 +233,7 @@ Rails.application.routes.draw do
       get "category/:category", to: "news#index",  as: :category
       get "channel/:feed_id",   to: "news#index",  as: :channel
       get "tag/:id",            to: "news#tag",    as: :news_tag
+      get "tags",               to: "news#tags",   as: :news_tags
       get "terms",              to: "news#terms",   as: :terms
       get "privacy",            to: "news#privacy", as: :privacy
     end

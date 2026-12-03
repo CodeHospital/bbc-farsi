@@ -522,6 +522,7 @@
       <div class="container d-flex flex-wrap justify-content-between gap-2">
         <span>© <%= Date.current.year %> <%= news_ui(:site_name) %></span>
         <span class="d-flex gap-3">
+          <%= link_to news_ui(:tag_cloud_title), news_tags_path %>
           <%= link_to news_ui(:terms_title), terms_path %>
           <%= link_to news_ui(:privacy_title), privacy_path %>
         </span>

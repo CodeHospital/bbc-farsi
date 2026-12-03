@@ -18,6 +18,13 @@
     <priority>0.2</priority>
   </url>
 <% end %>
+  <url>
+    <loc><%= news_tags_url(lang: nil) %></loc>
+    <xhtml:link rel="alternate" hreflang="fa" href="<%= news_tags_url(lang: nil) %>"/>
+    <xhtml:link rel="alternate" hreflang="en" href="<%= news_tags_url(lang: "en") %>"/>
+    <changefreq>daily</changefreq>
+    <priority>0.5</priority>
+  </url>
 <% @categories.each do |category| %>
   <url>
     <loc><%= category_url(category: category) %></loc>
