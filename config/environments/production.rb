@@ -63,7 +63,7 @@ Rails.application.configure do
   # when the app is split across domains (see AppHosts). The public host's
   # www / bare-domain twin is allowed too, so it can redirect to the canonical
   # one.
-  %i[app_base_url admin_base_url api_base_url worker_base_url].each do |base_url_key|
+  %i[app_base_url admin_base_url api_base_url worker_base_url short_base_url].each do |base_url_key|
     base_url = Rails.application.credentials.dig(base_url_key)
     next if base_url.blank?
 

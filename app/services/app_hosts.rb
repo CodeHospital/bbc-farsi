@@ -4,6 +4,7 @@
 #   admin_base_url  https://admin.khabarestan.com   admin UI — setting it turns the split on
 #   api_base_url    https://api.khabarestan.com     worker API + webhooks (optional)
 #   worker_base_url https://worker.khabarestan.com  poller status page (optional)
+#   short_base_url  https://l.khabarestan.com       short story links (optional)
 #
 # With admin_base_url unset (development, tests, single-host deploys) nothing
 # changes: admin stays under /admin on the one host. With it set, the admin UI
@@ -24,6 +25,12 @@ module AppHosts
 
   # nil means the status page stays at /worker on the public host.
   def worker_base_url = base_url(:worker_base_url)
+
+  # Served by the public container (see ShortLink).
+  def short_base_url = base_url(:short_base_url)
+  def short_host     = host_of(short_base_url)
+
+  def short_host_enabled? = split? && short_host.present?
 
   def public_host = host_of(public_base_url)
   def admin_host  = host_of(admin_base_url)
@@ -53,6 +60,7 @@ module AppHosts
     when admin_host  then :admin
     when api_host    then :api
     when worker_host then :worker
+    when short_host  then :short
     else :public
     end
   end
@@ -60,9 +68,11 @@ module AppHosts
   # Route constraint: does this process, for this request's host, serve the
   # given section's routes?
   def serves_request?(section, request)
-    return AppRole.serves?(section) unless split?
+    return section != :short && AppRole.serves?(section) unless split?
 
     request_section = section_for(request)
+    return section == :short && AppRole.serves?(:public) if request_section == :short
+
     return true if request_section == section && AppRole.serves?(section)
 
     return false unless request_section == :public && AppRole.serves?(:public)

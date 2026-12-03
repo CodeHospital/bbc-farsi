@@ -6,8 +6,7 @@
 <% content_for :title,       "#{title} — #{news_ui(:site_name)}" %>
 <% content_for :description, summary %>
 <% content_for :canonical,   news_story_url(@translation) %>
-<% latin_share_url = news_story_latin_url(@translation) %>
-<% share_url = latin_share_url || news_story_url(@translation) %>
+<% share_url = story_short_url(@translation) %>
 <% content_for :og_type,     "article" %>
 <% content_for :og_image,    @image_url if @image_url.present? %>
 
@@ -125,11 +124,9 @@
               data-copied-label="<%= news_ui(:link_copied) %>">
         <i class="bi bi-link-45deg"></i><span><%= news_ui(:copy_link) %></span>
       </button>
-      <% if latin_share_url && !english_edition? %>
-        <span class="share-latin-link" dir="ltr" style="flex-basis:100%;font-size:.8rem;margin-top:.5rem">
-          <%= link_to latin_share_url, latin_share_url, class: "text-muted", style: "word-break:break-all" %>
-        </span>
-      <% end %>
+      <span class="share-short-link" dir="ltr" style="flex-basis:100%;font-size:.8rem;margin-top:.5rem">
+        <%= link_to share_url, share_url, class: "text-muted", rel: "nofollow" %>
+      </span>
     </div>
 
     <% if @tags.any? %>

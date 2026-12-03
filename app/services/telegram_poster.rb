@@ -53,7 +53,7 @@ class TelegramPoster
   def build_message(channel, translation, limit: nil)
     article = translation.article
     header  = "📢 <b>#{escape(translation.translated_title)}</b>#{escape(hashtag_suffix(article))}\n\n"
-    footer  = "\n\n\n#{escape(article.url.to_s.split('?').first)}#{escape(channel.footer_block)}"
+    footer  = "\n\n\n#{escape(PostLinks.for(translation))}#{escape(channel.footer_block)}"
     body    = translation.translated_body.to_s
     body    = CaptionFit.body(body, limit - header.length - footer.length) { |text| escape(text).length } if limit
 

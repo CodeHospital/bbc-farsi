@@ -70,7 +70,7 @@ class TiktokPoster
   end
 
   def description_for(translation, channel)
-    link_suffix = "\n\n#{SocialPostText.article_link(translation)}#{channel.footer_block}"
+    link_suffix = "\n\n#{PostLinks.for(translation)}#{channel.footer_block}"
     full_description = "#{translation.translated_body.to_s.strip}#{link_suffix}"
     return full_description if full_description.length <= MAX_DESCRIPTION_LENGTH
 

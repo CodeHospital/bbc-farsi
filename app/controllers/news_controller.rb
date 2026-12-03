@@ -103,6 +103,21 @@ class NewsController < ApplicationController
                        edition: @news_lang, request: request)
   end
 
+  # GET /l/:code (and /:code on the short host) — to the story in the code's
+  # language. The target is the story's Latin address, which never changes and
+  # which social networks handle better than percent-encoded Persian.
+  def short_link
+    article_id, @news_lang = ShortLink.decode(params[:code])
+    article = Article.not_archived.find_by(id: article_id)
+    readable = article && (@news_lang == "en" || published_translations.exists?(article_id: article.id))
+    return short_link_not_found unless readable
+
+    expires_in 10.minutes, public: true
+    target = news_url(id: ArticleStory.new(article).seo_param, **AppHosts.public_url_options)
+    target += "?#{request.query_string}" if request.query_string.present?
+    redirect_to target, status: :moved_permanently, allow_other_host: true
+  end
+
   # GET /search — full-text search across the portal story pool.
   # Tracks the keyword in search_queries for analytics; gracefully skips
   # tracking when the table has not yet been migrated.
@@ -361,6 +376,16 @@ class NewsController < ApplicationController
   # Exposed to views/helpers via the `@news_lang` assign.
   def set_news_lang
     @news_lang = LANGUAGES.include?(params[:lang]) ? params[:lang] : "fa"
+  end
+
+  # The short host has no pages of its own, so the portal shows the error.
+  def short_link_not_found
+    if AppHosts.section_for(request) == :short && AppHosts.split?
+      return redirect_to(short_link_url(code: params[:code], lang: nil, **AppHosts.public_url_options), allow_other_host: true)
+    end
+
+    load_chrome
+    render "news/not_found", status: :not_found
   end
 
   # `load_chrome` (nav/sidebar data) has already run by the time any action

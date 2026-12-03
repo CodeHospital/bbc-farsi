@@ -2,6 +2,19 @@
 
 All notable changes to this project will be documented in this file.
 
+## 2026-12-03 — Short link in channel posts
+
+- User prompt: "add the short link before the original news source so user can click on both".
+- Posts on every channel end with our short link, then the original source (`PostLinks`). The short link is left out if the story isn't on the Persian site.
+- No migration.
+
+## 2026-12-03 — Short links
+
+- User prompt: "i want to have short links from https://l.khabarestan.com/code and https://www.khabarestan.com/l/code where code is hexodecimal, each news in each language should have it's own short link which would be social media friendly".
+- Every story has a permanent hexadecimal code per language (`ShortLink`), also existing stories. Share buttons and the copy button use it; the admin article page lists both.
+- Set `short_base_url` in the credentials to use l.khabarestan.com (DNS and domain must point at the public service).
+- No migration.
+
 ## 2026-12-03 — Story pictures and daily videos
 
 - User prompts: "can we generate a picture of every story? and at 12 am we make an animation of all stories in the story group and send the animation file to the admin bot so admin can share it with others"; "one video for each bubble, the time can be configured in admin, allow admin to see the animations and views for each day, also publish it in main page too".

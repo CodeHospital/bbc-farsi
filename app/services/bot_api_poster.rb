@@ -81,7 +81,7 @@ end
 
   def plain_message(translation, channel, limit)
     header = "📢 #{ShareHashtags.append_to(translation.translated_title, translation.article)}\n\n"
-    footer = "\n\n\n#{article_link(translation)}#{channel.footer_block}"
+    footer = "\n\n\n#{PostLinks.for(translation)}#{channel.footer_block}"
     body   = CaptionFit.body(translation.translated_body, limit - header.length - footer.length)
 
     "#{header}#{body}#{footer}"
@@ -90,14 +90,12 @@ end
   def html_message(translation, channel, limit)
     hashtags = ShareHashtags.for(translation.article)
     header = "📢 <b>#{escape(translation.translated_title)}</b>#{hashtags.empty? ? '' : " #{escape(hashtags)}"}\n\n"
-    footer = "\n\n\n#{escape(article_link(translation))}#{escape(channel.footer_block)}"
+    footer = "\n\n\n#{escape(PostLinks.for(translation))}#{escape(channel.footer_block)}"
     # Measured on the escaped text so an HTML entity is never cut in half.
     body   = CaptionFit.body(translation.translated_body, limit - header.length - footer.length) { |text| escape(text).length }
 
     "#{header}#{escape(body)}#{footer}"
   end
-
-  def article_link(translation) = translation.article.url.to_s.split("?").first
 
   def escape(text) = CGI.escapeHTML(text.to_s)
 end

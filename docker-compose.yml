@@ -1,7 +1,8 @@
 # One Rails image, four services, split by APP_ROLE (see app/services/app_role.rb):
 #
 #   public  → www.khabarestan.com     news portal, guest edit links
-#             (+ khabarestan.com, which Rails 301-redirects to www)
+#             (+ khabarestan.com, which Rails 301-redirects to www,
+#             and l.khabarestan.com for short links)
 #   admin   → admin.khabarestan.com   admin UI, ActionCable
 #   api     → api.khabarestan.com     worker task queue, llmarkt + Telegram webhooks
 #   worker  → worker.khabarestan.com  feed fetch / Telegram autopost / image

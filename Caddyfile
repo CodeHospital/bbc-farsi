@@ -1,5 +1,5 @@
 # Reverse proxy for docker-compose.yml. Caddy gets and renews the Let's Encrypt
-# certificates itself (DNS for all five names must point at this server).
+# certificates itself (DNS for all six names must point at this server).
 # It passes the original Host header through, which Rails uses to pick the
 # section (see AppHosts), and sets X-Forwarded-For/-Proto.
 
@@ -9,6 +9,10 @@
 
 {$PUBLIC_DOMAIN} {
 	encode zstd gzip
+	reverse_proxy public:80
+}
+
+{$SHORT_DOMAIN} {
 	reverse_proxy public:80
 }
 

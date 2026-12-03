@@ -476,6 +476,13 @@ module NewsHelper
     slug.present? ? news_url(id: "a-#{slug}") : nil
   end
 
+  # Address to share for a story in the current language (see ShortLink). A
+  # story not translated yet only has an English one.
+  def story_short_url(story)
+    language = story.is_a?(ArticleStory) ? "en" : news_lang
+    ShortLink.url(story.article_id, language) || short_link_url(code: ShortLink.code(story.article_id, language), lang: nil)
+  end
+
   # Plain-markdown twin of a story page (LLM / reader-tool friendly).
   def news_story_markdown_url(translation) = news_url(id: translation.seo_param, format: :md)
 

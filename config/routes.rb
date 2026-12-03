@@ -203,6 +203,13 @@ Rails.application.routes.draw do
     end
   end
 
+  # ── Short links (l.khabarestan.com) ─────────────────────────────────────────
+  # Only on the short host; the public portal has /l/:code.
+  constraints(AppHosts.constraint_for(:short)) do
+    get ":code", to: "news#short_link", as: :short_host_link, constraints: { code: ShortLink::CODE_PATTERN }, format: false
+    root to: redirect(status: 302) { |_path_params, _request| "#{AppHosts.public_base_url}/" }, as: :short_host_root
+  end
+
   # ── Public portal (www.khabarestan.com) ─────────────────────────────────────
   constraints(AppHosts.constraint_for(:public)) do
     # khabarestan.com ↔ www.khabarestan.com: the twin of app_base_url's host
@@ -223,6 +230,9 @@ Rails.application.routes.draw do
     # An article's lead image served from our own host — TikTok only pulls
     # images from verified domains (see ArticleImagesController / TiktokPoster).
     get "media/articles/:id/image", to: "article_images#show", as: :article_image, format: false
+
+    # Short story links (ShortLink); also on the short host.
+    get "l/:code", to: "news#short_link", as: :short_link, constraints: { code: ShortLink::CODE_PATTERN }, format: false
 
     # Daily story videos (StoryAnimationsController).
     get  "media/story-videos/:id/:key.mp4", to: "story_animations#video",  as: :story_video,        format: false
