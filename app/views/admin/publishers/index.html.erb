@@ -1,33 +1,159 @@
-<div class="d-flex justify-content-between align-items-center mb-3">
-  <h2>Publishers</h2>
-  <%= link_to "New publisher", new_admin_publisher_path, class: "btn btn-primary" %>
+<%= render "admin/feeds/styles" %>
+
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+  <div>
+    <h2 class="mb-0">Publishers</h2>
+    <p class="text-muted small mb-0">
+      Who wrote the stories. The name and country become the hashtags on channel posts — the Persian name on
+      Persian posts. Each <%= link_to "feed", admin_feeds_path %> belongs to one publisher.
+    </p>
+  </div>
+  <%= link_to new_admin_publisher_path, class: "btn btn-primary" do %>
+    <i class="bi bi-plus-lg me-1"></i>New publisher
+  <% end %>
 </div>
 
-<p class="text-muted">
-  Who wrote the stories. The name and country become the hashtags on channel posts (the Persian name on
-  Persian posts), and the name and home page are shown as the story's source. Each feed has one publisher.
-</p>
+<% total_feeds = @feed_counts.values.sum %>
+<% enabled_feeds = @feed_counts.sum { |(_, enabled), count| enabled ? count : 0 } %>
+<% stat_tiles = [
+     [ "Publishers",          @publishers.size,      "#{@country_counts.except(nil).size} countries",   "bi-building",        "primary" ],
+     [ "Feeds",               total_feeds,           "#{enabled_feeds} enabled",                        "bi-rss",             "info" ],
+     [ "Articles",            @article_counts.values.sum, "from every publisher",                       "bi-newspaper",       "success" ],
+     [ "Missing Persian name", @missing_fa_count,    "Persian hashtags fall back to English",          "bi-translate",       @missing_fa_count.zero? ? "secondary" : "warning" ]
+   ] %>
+<div class="row g-3 mb-3">
+  <% stat_tiles.each do |tile_label, tile_value, tile_caption, tile_icon, tile_color| %>
+    <div class="col-6 col-lg-3">
+      <div class="card feeds-stat h-100">
+        <div class="card-body d-flex align-items-center gap-3 py-3">
+          <span class="stat-icon bg-<%= tile_color %>-subtle text-<%= tile_color %>-emphasis"><i class="bi <%= tile_icon %>"></i></span>
+          <div class="min-w-0">
+            <div class="text-muted small"><%= tile_label %></div>
+            <div class="stat-value"><%= number_with_delimiter(tile_value) %></div>
+            <div class="text-muted small text-truncate"><%= tile_caption %></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  <% end %>
+</div>
 
-<table class="table table-sm align-middle publishers" data-controller="sortable-table">
-  <thead>
-    <tr><%= sortable_header "Name" %><%= sortable_header "Persian name" %><%= sortable_header "Domain" %><%= sortable_header "Country" %><%= sortable_header "Feeds", type: :number, class: "text-end" %><th></th></tr>
-  </thead>
-  <tbody>
-    <% @publishers.each do |publisher| %>
-      <tr id="publisher_<%= publisher.id %>">
-        <td><%= publisher.name %></td>
-        <td dir="rtl"><%= publisher.name_fa.presence || tag.span("missing", class: "text-danger small") %></td>
-        <td><%= publisher.url.present? ? link_to(publisher.domain.presence || publisher.url, publisher.url, target: "_blank", rel: "noopener") : publisher.domain %></td>
-        <td><%= publisher.country_code.present? ? "#{Country.name_for(publisher.country_code)} (#{publisher.country_code})" : "—" %></td>
-        <td class="text-end"><%= link_to publisher.feeds_count, admin_feeds_path(publisher_id: publisher.id, enabled: "all") %></td>
-        <td class="text-end text-nowrap">
-          <%= link_to "Edit", edit_admin_publisher_path(publisher), class: "btn btn-outline-secondary btn-sm" %>
-          <% if publisher.feeds_count.zero? %>
-            <%= button_to "Delete", admin_publisher_path(publisher), method: :delete, form_class: "d-inline",
-                  class: "btn btn-outline-danger btn-sm", data: { turbo_confirm: "Delete #{publisher.name}?" } %>
+<div data-controller="table-filter">
+  <div class="card feeds-toolbar mb-3">
+    <div class="card-body py-3">
+      <div class="row g-2 align-items-center">
+        <div class="col-12 col-md">
+          <div class="input-group input-group-sm">
+            <span class="input-group-text"><i class="bi bi-search"></i></span>
+            <input type="search" class="form-control" placeholder="Search name, Persian name, domain, country…"
+                   aria-label="Search publishers" data-table-filter-target="input" data-action="input->table-filter#filter">
+          </div>
+        </div>
+        <div class="col-12 col-md-auto">
+          <div class="btn-group btn-group-sm" role="group" aria-label="Quick filters">
+            <button type="button" class="btn btn-outline-warning" data-action="table-filter#preset" data-table-filter-term-param="missing-persian">
+              <i class="bi bi-translate"></i> Missing Persian name
+              <span class="badge text-bg-warning"><%= @missing_fa_count %></span>
+            </button>
+          </div>
+        </div>
+      </div>
+      <% if @country_counts.size > 1 %>
+        <div class="d-flex flex-wrap gap-1 mt-2">
+          <% @country_counts.sort_by { |code, _| code.to_s }.each do |code, count| %>
+            <button type="button" class="btn btn-sm btn-outline-secondary" data-action="table-filter#preset"
+                    data-table-filter-term-param="country-<%= code&.downcase || "none" %>">
+              <%= code ? "#{country_flag(code)} #{country_name(code)}" : "No country" %>
+              <span class="badge bg-secondary"><%= count %></span>
+            </button>
           <% end %>
-        </td>
-      </tr>
-    <% end %>
-  </tbody>
-</table>
+        </div>
+      <% end %>
+    </div>
+  </div>
+
+  <div class="card feeds-table">
+    <div class="card-header bg-white d-flex justify-content-between align-items-center small text-muted">
+      <span><span data-table-filter-target="count"><%= @publishers.size %></span> publishers shown</span>
+      <span class="d-none d-md-inline">Click a column header to sort</span>
+    </div>
+    <div class="table-responsive">
+      <table class="table table-hover align-middle publishers" data-controller="sortable-table">
+        <thead>
+          <tr>
+            <%= sortable_header "Publisher" %>
+            <%= sortable_header "Country" %>
+            <th>Hashtags</th>
+            <%= sortable_header "Feeds", type: :number %>
+            <%= sortable_header "Articles", type: :number %>
+            <th class="text-end"><span class="visually-hidden">Actions</span></th>
+          </tr>
+        </thead>
+        <tbody>
+          <% @publishers.each do |publisher| %>
+            <% enabled_count = @feed_counts[[ publisher.id, true ]].to_i %>
+            <% feeds_count = enabled_count + @feed_counts[[ publisher.id, false ]].to_i %>
+            <% latest_at = @latest_article_at[publisher.id] %>
+            <tr id="publisher_<%= publisher.id %>" data-table-filter-target="row"
+                data-search-text="<%= [ publisher.name, publisher.name_fa, publisher.domain, (country_name(publisher.country_code) if publisher.country_code.present?),
+                                        "country-#{publisher.country_code.presence || 'none'}", ("missing-persian" if publisher.name_fa.blank?) ].compact.join(" ").downcase %>">
+              <td data-sort-value="<%= publisher.name.downcase %>">
+                <div class="d-flex align-items-center gap-2">
+                  <span class="publisher-avatar" aria-hidden="true"><%= publisher_initials(publisher) %></span>
+                  <div class="min-w-0">
+                    <div class="fw-semibold"><%= link_to publisher.name, admin_publisher_path(publisher), class: "text-reset text-decoration-none" %></div>
+                    <% if publisher.name_fa.present? %>
+                      <div class="small"><span dir="rtl"><%= publisher.name_fa %></span></div>
+                    <% else %>
+                      <div class="small text-warning-emphasis"><i class="bi bi-exclamation-circle"></i> No Persian name</div>
+                    <% end %>
+                    <% if publisher.url.present? %>
+                      <a href="<%= publisher.url %>" target="_blank" rel="noopener" class="feed-url small text-muted"><i class="bi bi-globe2"></i> <%= publisher.domain.presence || publisher.url %></a>
+                    <% end %>
+                  </div>
+                </div>
+              </td>
+              <td data-sort-value="<%= publisher.country_code.present? ? country_name(publisher.country_code) : "~" %>" class="text-nowrap">
+                <% if publisher.country_code.present? %>
+                  <%= country_flag(publisher.country_code) %> <%= country_name(publisher.country_code) %>
+                <% else %>
+                  <span class="text-muted">—</span>
+                <% end %>
+              </td>
+              <td>
+                <div><span class="hashtag-preview" dir="rtl"><%= ShareHashtags.for_publisher(publisher).presence || "—" %></span></div>
+                <div class="mt-1"><span class="hashtag-preview text-muted"><%= ShareHashtags.for_publisher(publisher, lang: "en").presence || "—" %></span></div>
+              </td>
+              <td data-sort-value="<%= feeds_count %>" class="text-nowrap">
+                <%= link_to admin_feeds_path(publisher_id: publisher.id, enabled: "all"), class: "fw-semibold text-decoration-none" do %>
+                  <%= feeds_count %>
+                <% end %>
+                <span class="text-muted small"><%= feeds_count == 1 ? "feed" : "feeds" %></span>
+                <% if feeds_count.positive? %>
+                  <small class="d-block text-muted"><%= enabled_count %> enabled</small>
+                <% end %>
+              </td>
+              <td data-sort-value="<%= @article_counts[publisher.id].to_i %>" class="text-nowrap">
+                <span class="fw-semibold"><%= number_with_delimiter(@article_counts[publisher.id].to_i) %></span>
+                <% if latest_at %>
+                  <small class="d-block <%= latest_at < 3.days.ago ? 'text-danger' : 'text-muted' %>" title="Newest article <%= l(latest_at, format: :long) %>">
+                    <i class="bi bi-clock-history"></i> <%= time_ago_in_words(latest_at) %> ago
+                  </small>
+                <% end %>
+              </td>
+              <td class="text-end text-nowrap">
+                <%= link_to admin_publisher_path(publisher), class: "btn btn-sm btn-outline-primary", title: "Open" do %>
+                  <i class="bi bi-box-arrow-in-right"></i><span class="d-none d-xl-inline"> Open</span>
+                <% end %>
+                <%= link_to edit_admin_publisher_path(publisher), class: "btn btn-sm btn-outline-secondary", title: "Edit" do %>
+                  <i class="bi bi-pencil"></i><span class="visually-hidden">Edit <%= publisher.name %></span>
+                <% end %>
+              </td>
+            </tr>
+          <% end %>
+        </tbody>
+      </table>
+    </div>
+    <div class="card-body text-center text-muted" data-table-filter-target="empty" hidden>No publisher matches.</div>
+  </div>
+</div>

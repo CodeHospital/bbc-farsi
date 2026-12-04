@@ -1,2 +1,9 @@
-<h2 class="mb-3">Edit Publisher</h2>
+<nav aria-label="breadcrumb">
+  <ol class="breadcrumb small mb-2">
+    <li class="breadcrumb-item"><%= link_to "Publishers", admin_publishers_path %></li>
+    <li class="breadcrumb-item"><%= link_to @publisher.name_was, admin_publisher_path(@publisher) %></li>
+    <li class="breadcrumb-item active" aria-current="page">Edit</li>
+  </ol>
+</nav>
+<h2 class="mb-3">Edit <%= @publisher.name_was %></h2>
 <%= render "form", publisher: @publisher %>

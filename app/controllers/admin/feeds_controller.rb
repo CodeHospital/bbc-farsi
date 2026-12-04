@@ -1,4 +1,6 @@
 class Admin::FeedsController < Admin::BaseController
+  include FeedRowStats
+
   before_action :require_admin!
   before_action :set_feed, only: %i[edit update destroy toggle fetch schedule autopost_channel]
   before_action :set_autopost_channel_options, only: %i[index toggle fetch schedule autopost_channel]
@@ -7,8 +9,14 @@ class Admin::FeedsController < Admin::BaseController
     load_filtered_feeds
   end
 
+  # ?publisher_id= comes from a publisher's page.
   def new
-    @feed = Feed.new
+    @feed = Feed.new(publisher_id: params[:publisher_id].presence, enabled: true)
+    return unless @feed.publisher_id
+
+    # Most likely read like the publisher's other feeds.
+    usual_source = Feed.where(publisher_id: @feed.publisher_id).group(:source).order(Arel.sql("COUNT(*) DESC")).pick(:source)
+    @feed.source = usual_source if usual_source
   end
 
   def create
@@ -131,19 +139,13 @@ class Admin::FeedsController < Admin::BaseController
     @enabled_filter   = params[:enabled].presence || "enabled"
     @enabled_counts   = Feed.group(:enabled).count
     @source_counts    = Feed.group(:source).count
+    @publisher_counts = Feed.group(:publisher_id).count
+    @publishers       = NewsPublisher.where(id: @publisher_counts.keys).order(:name)
     @category_counts  = Feed.group(:category).count
 
-    @feeds = filtered_feeds.includes(:autopost_target_channels).order(:name)
+    @feeds = filtered_feeds.includes(:autopost_target_channels, :publisher).order(:name)
     load_row_stats
     @summary_stats = summary_stats
-  end
-
-  # Per-feed numbers every row needs, each as one grouped query (rather than
-  # a count per row). Shared by the index and the single-row turbo streams.
-  def load_row_stats
-    @telegram_posts_counts_by_feed_id = telegram_posts_counts_by_feed_id
-    @articles_counts_by_feed_id       = Article.group(:feed_id).count
-    @latest_article_at_by_feed_id     = Article.group(:feed_id).maximum(:published_at)
   end
 
   # Header tiles across all feeds, independent of the active filters.
@@ -172,16 +174,5 @@ class Admin::FeedsController < Admin::BaseController
 
   def feed_matches_filter?(feed)
     filtered_feeds.exists?(feed.id)
-  end
-
-  # One grouped query for all feeds, instead of an N+1 count per row. Counts
-  # distinct posted *articles*, so a story sent to both a Telegram and a Bale
-  # channel (or to several channels) counts once and "Posted %" stays <= 100%.
-  def telegram_posts_counts_by_feed_id
-    TelegramPost.posted
-                .joins(translation: :article)
-                .group("articles.feed_id")
-                .distinct
-                .count("articles.id")
   end
 end

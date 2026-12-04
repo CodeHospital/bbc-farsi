@@ -1,0 +1,132 @@
+<%= render "admin/feeds/styles" %>
+
+<nav aria-label="breadcrumb">
+  <ol class="breadcrumb small mb-2">
+    <li class="breadcrumb-item"><%= link_to "Publishers", admin_publishers_path %></li>
+    <li class="breadcrumb-item active" aria-current="page"><%= @publisher.name %></li>
+  </ol>
+</nav>
+
+<div class="card feeds-stat mb-3">
+  <div class="card-body d-flex flex-wrap align-items-center gap-3">
+    <span class="publisher-avatar lg" aria-hidden="true"><%= publisher_initials(@publisher) %></span>
+    <div class="min-w-0 flex-grow-1">
+      <h2 class="mb-0"><%= @publisher.name %></h2>
+      <% if @publisher.name_fa.present? %>
+        <div class="fs-5"><span dir="rtl"><%= @publisher.name_fa %></span></div>
+      <% end %>
+      <div class="text-muted small d-flex flex-wrap gap-3 mt-1">
+        <% if @publisher.country_code.present? %>
+          <span><%= country_flag(@publisher.country_code) %> <%= country_name(@publisher.country_code) %></span>
+        <% end %>
+        <% if @publisher.url.present? %>
+          <a href="<%= @publisher.url %>" target="_blank" rel="noopener" class="text-decoration-none"><i class="bi bi-globe2"></i> <%= @publisher.domain.presence || @publisher.url %></a>
+        <% end %>
+      </div>
+    </div>
+    <div class="d-flex gap-2">
+      <%= link_to new_admin_feed_path(publisher_id: @publisher.id), class: "btn btn-primary" do %>
+        <i class="bi bi-plus-lg me-1"></i>Add feed
+      <% end %>
+      <%= link_to edit_admin_publisher_path(@publisher), class: "btn btn-outline-secondary" do %>
+        <i class="bi bi-pencil me-1"></i>Edit
+      <% end %>
+      <% if @feeds.empty? %>
+        <%= button_to admin_publisher_path(@publisher), method: :delete, class: "btn btn-outline-danger",
+              form: { data: { turbo_confirm: "Delete #{@publisher.name}?" } } do %>
+          <i class="bi bi-trash me-1"></i>Delete
+        <% end %>
+      <% end %>
+    </div>
+  </div>
+</div>
+
+<% if @publisher.name_fa.blank? %>
+  <div class="alert alert-warning d-flex align-items-center gap-2">
+    <i class="bi bi-translate"></i>
+    <div>This publisher has no Persian name, so Persian posts use the English one as their hashtag.
+      <%= link_to "Add a Persian name", edit_admin_publisher_path(@publisher), class: "alert-link" %>.</div>
+  </div>
+<% end %>
+
+<% articles_total = @articles_counts_by_feed_id.values.sum %>
+<% posted_total = @telegram_posts_counts_by_feed_id.values.sum %>
+<% latest_at = @latest_article_at_by_feed_id.values.compact.max %>
+<div class="row g-3 mb-3">
+  <div class="col-lg-6">
+    <div class="card feeds-stat h-100">
+      <div class="card-body">
+        <div class="text-muted small mb-2">How posts are tagged</div>
+        <div class="mb-2">
+          <span class="badge text-bg-light border me-1">Persian posts</span>
+          <span class="hashtag-preview" dir="rtl">📢 عنوان خبر <%= ShareHashtags.for_publisher(@publisher) %></span>
+        </div>
+        <div>
+          <span class="badge text-bg-light border me-1">English shares</span>
+          <span class="hashtag-preview">Headline <%= ShareHashtags.for_publisher(@publisher, lang: "en") %></span>
+        </div>
+      </div>
+    </div>
+  </div>
+  <% [
+       [ "Feeds", @feeds.size, "#{@feeds.count(&:enabled?)} enabled", "bi-rss", "info" ],
+       [ "Articles", articles_total, latest_at ? "newest #{time_ago_in_words(latest_at)} ago" : "none yet", "bi-newspaper", "success" ],
+       [ "Posted", posted_total, articles_total.zero? ? "—" : "#{(100.0 * posted_total / articles_total).round}% of articles", "bi-send", "primary" ]
+     ].each do |tile_label, tile_value, tile_caption, tile_icon, tile_color| %>
+    <div class="col-4 col-lg-2">
+      <div class="card feeds-stat h-100">
+        <div class="card-body py-3">
+          <span class="stat-icon bg-<%= tile_color %>-subtle text-<%= tile_color %>-emphasis mb-2"><i class="bi <%= tile_icon %>"></i></span>
+          <div class="text-muted small"><%= tile_label %></div>
+          <div class="stat-value"><%= number_with_delimiter(tile_value) %></div>
+          <div class="text-muted small text-truncate" title="<%= tile_caption %>"><%= tile_caption %></div>
+        </div>
+      </div>
+    </div>
+  <% end %>
+</div>
+
+<div data-controller="table-filter">
+  <div class="card feeds-table">
+    <div class="card-header bg-white d-flex flex-wrap gap-2 justify-content-between align-items-center">
+      <span class="fw-semibold">Feeds <span class="text-muted small fw-normal">(<span data-table-filter-target="count"><%= @feeds.size %></span>)</span></span>
+      <% if @feeds.size > 5 %>
+        <div class="input-group input-group-sm" style="max-width: 280px">
+          <span class="input-group-text"><i class="bi bi-search"></i></span>
+          <input type="search" class="form-control" placeholder="Search feeds…" aria-label="Search feeds"
+                 data-table-filter-target="input" data-action="input->table-filter#filter">
+        </div>
+      <% end %>
+    </div>
+    <% if @feeds.any? %>
+      <div class="table-responsive">
+        <table class="table table-hover align-middle" data-controller="sortable-table">
+          <thead>
+            <tr>
+              <%= sortable_header "Feed" %>
+              <%= sortable_header "Articles", type: :number %>
+              <%= sortable_header "Posted", type: :number %>
+              <%= sortable_header "Schedule", type: :number %>
+              <%= sortable_header "Autopost to" %>
+              <%= sortable_header "Status", type: :number %>
+              <th class="text-end"><span class="visually-hidden">Actions</span></th>
+            </tr>
+          </thead>
+          <tbody>
+            <%= render partial: "admin/feeds/feed", collection: @feeds,
+                  locals: { telegram_posts_counts_by_feed_id: @telegram_posts_counts_by_feed_id,
+                            autopost_channel_options: @autopost_channel_options,
+                            articles_counts_by_feed_id: @articles_counts_by_feed_id,
+                            latest_article_at_by_feed_id: @latest_article_at_by_feed_id,
+                            toggle_params: { enabled: "all", publisher_id: @publisher.id } } %>
+          </tbody>
+        </table>
+      </div>
+      <div class="card-body text-center text-muted" data-table-filter-target="empty" hidden>No feed matches.</div>
+    <% else %>
+      <div class="card-body text-center text-muted py-5">
+        No feeds yet. <%= link_to "Add the first one", new_admin_feed_path(publisher_id: @publisher.id) %>.
+      </div>
+    <% end %>
+  </div>
+</div>

@@ -48,6 +48,14 @@ module ApplicationHelper
     @manual_edit_review_count ||= Translation.needs_manual_edit.count
   end
 
+  # Two letters standing for a publisher in the admin ("BN" for BBC News,
+  # "NY" for The New York Times).
+  def publisher_initials(publisher)
+    words = publisher.name.to_s.split(/[\s\-·.]+/).reject { |word| word.casecmp?("the") || word.empty? }
+    letters = words.size > 1 ? words.first(2).map { |word| word[0] } : words.first.to_s.first(2).chars
+    letters.join.upcase.presence || "?"
+  end
+
   # Header of a column sorted in the browser, for a list shown whole on one
   # page (<table data-controller="sortable-table">). `type: :number` sorts
   # numerically; give cells a data-sort-value when their text isn't the

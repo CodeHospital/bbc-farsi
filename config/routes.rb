@@ -29,7 +29,7 @@ Rails.application.routes.draw do
         collection { post :seed }
       end
 
-      resources :publishers, only: %i[index new create edit update destroy]
+      resources :publishers
 
       resources :edit_links, only: :destroy
 

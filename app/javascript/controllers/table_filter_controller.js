@@ -10,6 +10,10 @@ import { Controller } from "@hotwired/stimulus"
 //     <div data-table-filter-target="empty" hidden>No matches</div>
 //
 // Rows fall back to their text content when data-search-text is missing.
+//
+// A quick-filter button fills the box with a term, or clears it when the
+// term is already there:
+//   <button data-action="table-filter#preset" data-table-filter-term-param="country-de">
 // Rows replaced or removed by Turbo Streams are picked up automatically.
 export default class extends Controller {
   static targets = ["input", "row", "count", "empty"]
@@ -42,5 +46,11 @@ export default class extends Controller {
 
     if (this.hasCountTarget) this.countTarget.textContent = visibleRowCount
     if (this.hasEmptyTarget) this.emptyTarget.hidden = visibleRowCount > 0
+  }
+
+  preset({ params: { term } }) {
+    if (!this.hasInputTarget) return
+    this.inputTarget.value = this.inputTarget.value === term ? "" : term
+    this.filter()
   }
 }

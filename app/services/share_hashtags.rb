@@ -10,9 +10,13 @@ module ShareHashtags
 
   def for(article, lang: "fa")
     feed = article&.feed
-    return "" unless feed
+    feed ? for_publisher(feed.publisher, lang:) : ""
+  end
 
-    publisher = feed.publisher
+  # The hashtags a publisher's stories get (also previewed in the admin).
+  def for_publisher(publisher, lang: "fa")
+    return "" unless publisher
+
     country_code = publisher.country_code.presence
     country_name = country_code && (lang.to_s == "en" ? Country.name_for(country_code) : Country.name_fa_for(country_code))
 

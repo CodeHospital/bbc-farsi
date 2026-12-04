@@ -1,73 +1,116 @@
+<%= render "admin/feeds/styles" %>
 <%= form_with model: [:admin, feed], class: "needs-validation" do |f| %>
-  <% feed.errors.full_messages.each do |msg| %>
-    <div class="alert alert-danger"><%= msg %></div>
+  <% if feed.errors.any? %>
+    <div class="alert alert-danger">
+      <% feed.errors.full_messages.each do |message| %><div><%= message %></div><% end %>
+    </div>
   <% end %>
-  <div class="mb-3">
-    <%= f.label :name, class: "form-label" %>
-    <%= f.text_field :name, class: "form-control" %>
-  </div>
-  <div class="mb-3">
-    <%= f.label :name_fa, "Persian name", class: "form-label" %>
-    <%= f.text_field :name_fa, class: "form-control", dir: "rtl" %>
-    <div class="form-text">Shown in the public stories on the Persian edition. Falls back to the name above when blank.</div>
-  </div>
-  <div class="mb-3">
-    <%= f.label :url, class: "form-label" %>
-    <%= f.url_field :url, class: "form-control" %>
-  </div>
-  <div class="mb-3">
-    <%= f.label :category, class: "form-label" %>
-    <%= f.text_field :category, class: "form-control" %>
-  </div>
-  <div class="mb-3">
-    <%= f.label :source, class: "form-label" %>
-    <%= f.select :source, Feed::SOURCES, {}, class: "form-select" %>
-    <div class="form-text">How the feed is fetched.</div>
-  </div>
-  <div class="mb-3">
-    <%= f.label :publisher_id, "Publisher", class: "form-label" %>
-    <%= f.select :publisher_id, NewsPublisher.order(:name).pluck(:name, :id),
-          { include_blank: "Pick from the source and address" }, class: "form-select" %>
-    <div class="form-text">
-      Who wrote the stories: its name and country become the post hashtags.
-      Left blank, it is picked from the source (or the feed's address), and created if new.
-      <%= link_to "Manage publishers", admin_publishers_path %>.
-    </div>
-  </div>
-  <div class="mb-3">
-    <%= f.label :fetch_hour, "Scheduled fetch", class: "form-label" %>
-    <%= f.select :fetch_hour,
-          Feed::FETCH_HOURS.map { |hour| [ format("%02d:00", hour), hour ] },
-          { include_blank: "Disabled — never auto-fetched" },
-          class: "form-select" %>
-    <div class="form-text">
-      Hour of day (server time) when cron auto-fetches this feed. Disabled by default.
-    </div>
-  </div>
-  <div class="mb-3">
-    <%= f.label :autopost_target_channel_ids, "Autopost to", class: "form-label d-block" %>
-    <% autopost_channel_choices = TelegramChannel.order(:name).to_a %>
-    <% if autopost_channel_choices.empty? %>
-      <div class="text-muted small">No channels yet — add one under Channels.</div>
-    <% else %>
-      <%= f.collection_check_boxes :autopost_target_channel_ids, autopost_channel_choices, :id, :display_name do |choice| %>
-        <div class="form-check">
-          <%= choice.check_box class: "form-check-input" %>
-          <%= choice.label class: "form-check-label" %>
+
+  <div class="row g-3">
+    <div class="col-lg-7">
+      <div class="card feeds-stat h-100">
+        <div class="card-body">
+          <h3 class="h6 text-muted text-uppercase small mb-3">Feed</h3>
+          <div class="row g-3">
+            <div class="col-md-6">
+              <%= f.label :name, class: "form-label" %>
+              <%= f.text_field :name, class: "form-control", required: true %>
+            </div>
+            <div class="col-md-6">
+              <%= f.label :name_fa, "Persian name", class: "form-label" %>
+              <%= f.text_field :name_fa, class: "form-control", dir: "rtl" %>
+            </div>
+            <div class="col-12 form-text mt-1">The Persian name is shown in stories on the Persian edition; blank uses the name.</div>
+            <div class="col-12">
+              <%= f.label :url, "RSS address", class: "form-label" %>
+              <%= f.url_field :url, class: "form-control", required: true, placeholder: "https://example.com/rss.xml" %>
+            </div>
+            <div class="col-md-6">
+              <%= f.label :category, class: "form-label" %>
+              <%= f.text_field :category, class: "form-control", required: true, list: "feed-categories" %>
+              <datalist id="feed-categories">
+                <% NewsHelper::CATEGORY_NAMES_FA.each do |slug, name_fa| %><option value="<%= slug %>"><%= name_fa %></option><% end %>
+              </datalist>
+            </div>
+            <div class="col-md-6">
+              <%= f.label :source, "Fetched as", class: "form-label" %>
+              <%= f.select :source, Feed::SOURCES, {}, class: "form-select" %>
+              <div class="form-text">How the feed is read.</div>
+            </div>
+          </div>
         </div>
-      <% end %>
-    <% end %>
-    <div class="form-text">
-      Channels (Telegram, Bale, or any other Telegram-compatible provider) this
-      feed's translations autopost to once a translation completes. Each channel
-      must also be enabled with its own Autopost toggle on for delivery to
-      actually happen. None by default.
+      </div>
+    </div>
+
+    <div class="col-lg-5">
+      <div class="card feeds-stat h-100" data-controller="publisher-preview">
+        <div class="card-body">
+          <h3 class="h6 text-muted text-uppercase small mb-3">Publisher</h3>
+          <% publishers = NewsPublisher.order(:name).to_a %>
+          <%= f.select :publisher_id,
+                options_for_select(
+                  publishers.map { |publisher| [ publisher.name, publisher.id, { data: { hashtags: ShareHashtags.for_publisher(publisher) } } ] },
+                  feed.publisher_id
+                ),
+                { include_blank: "Pick from the source and address" },
+                class: "form-select", aria: { label: "Publisher" },
+                data: { publisher_preview_target: "select", action: "publisher-preview#update" } %>
+          <div class="form-text mb-3">
+            Left blank, it is picked from the source (or the feed's address) and created if new.
+            <%= link_to "Manage publishers", admin_publishers_path %>.
+          </div>
+          <div class="text-muted small">Persian posts are tagged</div>
+          <span class="hashtag-preview" dir="rtl" data-publisher-preview-target="output"
+                data-blank-text="chosen when the feed is saved"><%= ShareHashtags.for_publisher(publishers.find { |publisher| publisher.id == feed.publisher_id }).presence || "chosen when the feed is saved" %></span>
+        </div>
+      </div>
+    </div>
+
+    <div class="col-12">
+      <div class="card feeds-stat">
+        <div class="card-body">
+          <h3 class="h6 text-muted text-uppercase small mb-3">Fetching and posting</h3>
+          <div class="row g-3">
+            <div class="col-md-4">
+              <%= f.label :fetch_hour, "Scheduled fetch", class: "form-label" %>
+              <%= f.select :fetch_hour,
+                    Feed::FETCH_HOURS.map { |hour| [ format("%02d:00", hour), hour ] },
+                    { include_blank: "Disabled — never auto-fetched" },
+                    class: "form-select" %>
+              <div class="form-text">Hour of day (server time) when it is fetched automatically.</div>
+              <div class="form-check form-switch mt-3">
+                <%= f.check_box :enabled, class: "form-check-input", role: "switch" %>
+                <%= f.label :enabled, "Enabled", class: "form-check-label" %>
+              </div>
+            </div>
+            <div class="col-md-8">
+              <%= f.label :autopost_target_channel_ids, "Autopost to", class: "form-label d-block" %>
+              <% autopost_channel_choices = TelegramChannel.order(:name).to_a %>
+              <% if autopost_channel_choices.empty? %>
+                <div class="text-muted small">No channels yet — add one under Channels.</div>
+              <% else %>
+                <div class="d-flex flex-wrap gap-3">
+                  <%= f.collection_check_boxes :autopost_target_channel_ids, autopost_channel_choices, :id, :display_name do |choice| %>
+                    <div class="form-check form-switch">
+                      <%= choice.check_box class: "form-check-input", role: "switch" %>
+                      <%= choice.label class: "form-check-label" %>
+                    </div>
+                  <% end %>
+                </div>
+              <% end %>
+              <div class="form-text">
+                New translations from this feed are posted to these channels. Each channel must also be enabled
+                with its own Autopost switch on. None by default.
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
     </div>
   </div>
-  <div class="form-check mb-3">
-    <%= f.check_box :enabled, class: "form-check-input" %>
-    <%= f.label :enabled, class: "form-check-label" %>
+
+  <div class="mt-3">
+    <%= f.submit feed.new_record? ? "Add feed" : "Save feed", class: "btn btn-primary" %>
+    <%= link_to "Cancel", feed.new_record? && feed.publisher_id ? admin_publisher_path(feed.publisher_id) : admin_feeds_path, class: "btn btn-outline-secondary ms-2" %>
   </div>
-  <%= f.submit class: "btn btn-primary" %>
-  <%= link_to "Cancel", admin_feeds_path, class: "btn btn-outline-secondary ms-2" %>
 <% end %>

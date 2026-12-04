@@ -1,2 +1,14 @@
-<h2 class="mb-3">New Feed</h2>
+<% from_publisher = @feed.publisher_id && NewsPublisher.find_by(id: @feed.publisher_id) %>
+<nav aria-label="breadcrumb">
+  <ol class="breadcrumb small mb-2">
+    <% if from_publisher %>
+      <li class="breadcrumb-item"><%= link_to "Publishers", admin_publishers_path %></li>
+      <li class="breadcrumb-item"><%= link_to from_publisher.name, admin_publisher_path(from_publisher) %></li>
+    <% else %>
+      <li class="breadcrumb-item"><%= link_to "Feeds", admin_feeds_path %></li>
+    <% end %>
+    <li class="breadcrumb-item active" aria-current="page">New feed</li>
+  </ol>
+</nav>
+<h2 class="mb-3">New feed<%= " for #{from_publisher.name}" if from_publisher %></h2>
 <%= render "form", feed: @feed %>

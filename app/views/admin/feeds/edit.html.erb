@@ -1,2 +1,11 @@
-<h2 class="mb-3">Edit Feed</h2>
+<nav aria-label="breadcrumb">
+  <ol class="breadcrumb small mb-2">
+    <li class="breadcrumb-item"><%= link_to "Feeds", admin_feeds_path %></li>
+    <% if (publisher = NewsPublisher.find_by(id: @feed.publisher_id_was)) %>
+      <li class="breadcrumb-item"><%= link_to publisher.name, admin_publisher_path(publisher) %></li>
+    <% end %>
+    <li class="breadcrumb-item active" aria-current="page"><%= @feed.name_was %></li>
+  </ol>
+</nav>
+<h2 class="mb-3">Edit <%= @feed.name_was %></h2>
 <%= render "form", feed: @feed %>

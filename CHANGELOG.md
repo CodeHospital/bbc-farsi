@@ -2,6 +2,15 @@
 
 All notable changes to this project will be documented in this file.
 
+## 2026-12-04 — Publisher and feed admin pages redesigned
+
+- User prompt: "redesign the publisher and feed pages in admin".
+- **Publishers** list: summary tiles, search, quick filters by country and "missing Persian name", and per publisher its Persian name, flag, both hashtags, feeds (enabled/total) and articles with the newest one's age.
+- New page per publisher: details, how its posts are tagged (Persian and English), feed/article/posted totals, and its feeds with the same inline controls as the feed list; "Add feed" starts a feed for that publisher.
+- Feed list: each row names its publisher (with a warning when it has no Persian name); new publisher filter; search covers publisher names.
+- Feed and publisher forms are laid out in sections, with breadcrumbs. The feed form previews the chosen publisher's hashtags; a feed added from a publisher's page starts with that publisher and its usual source.
+- No migration.
+
 ## 2026-12-04 — Sortable admin lists
 
 - User prompt: "all admin listings should be sortable".

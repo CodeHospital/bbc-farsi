@@ -8,20 +8,29 @@
 <% latest_article_at = latest_article_at_by_feed_id[feed.id] %>
 <% autopost_target_channels = feed.autopost_target_channels.to_a %>
 <% feed_url_without_scheme = feed.url.sub(%r{\Ahttps?://}, "") %>
+<%# The enable toggle re-checks the list's filters to decide whether the row
+    stays; a publisher's page passes its own. %>
+<% toggle_params = local_assigns.fetch(:toggle_params, request.query_parameters.except("page")) %>
+<% publisher = feed.publisher %>
 <%# data-search-text feeds the client-side search box on the index page. %>
 <tr id="<%= dom_id(feed) %>" class="feed-row <%= 'feed-row-disabled' unless feed.enabled? %>"
     data-table-filter-target="row"
-    data-search-text="<%= [ feed.name, feed.name_fa, feed.source, feed.category, feed.url ].compact.join(' ').downcase %>">
+    data-search-text="<%= [ feed.name, feed.name_fa, feed.source, feed.category, feed.url, publisher.name, publisher.name_fa ].compact.join(' ').downcase %>">
   <td data-sort-value="<%= feed.name.to_s.downcase %>" class="feed-identity">
     <div class="d-flex align-items-start gap-2">
-      <span class="feed-avatar" aria-hidden="true"><%= feed.source.to_s.first(2).upcase %></span>
+      <span class="feed-avatar" aria-hidden="true" title="<%= publisher.name %>"><%= publisher_initials(publisher) %></span>
       <div class="min-w-0">
         <div class="fw-semibold">
           <%= link_to feed.name, edit_admin_feed_path(feed), class: "text-reset text-decoration-none" %>
           <% if feed.name_fa.present? %><span class="text-muted small ms-1" dir="rtl"><%= feed.name_fa %></span><% end %>
         </div>
+        <div class="small">
+          <i class="bi bi-building text-muted"></i>
+          <%= link_to publisher.name, admin_publisher_path(publisher), class: "text-decoration-none" %>
+          <% if publisher.name_fa.blank? %><i class="bi bi-exclamation-circle text-warning" title="No Persian name: Persian hashtags use the English one"></i><% end %>
+        </div>
         <div class="d-flex flex-wrap gap-1 my-1">
-          <span class="badge rounded-pill text-bg-info"><%= feed.source %></span>
+          <span class="badge rounded-pill text-bg-info" title="Fetched as"><%= feed.source %></span>
           <span class="badge rounded-pill text-bg-light border"><%= feed.category %></span>
         </div>
         <%# Scheme stripped to keep long NYT/BBC feed paths shorter. %>
@@ -100,7 +109,7 @@
   </td>
 
   <td data-sort-value="<%= feed.enabled? ? 1 : 0 %>">
-    <%= button_to toggle_admin_feed_path(feed, request.query_parameters.except("page")), method: :patch,
+    <%= button_to toggle_admin_feed_path(feed, toggle_params), method: :patch,
           class: "btn btn-sm feed-status-toggle #{feed.enabled? ? 'btn-success' : 'btn-outline-secondary'}",
           title: feed.enabled? ? "Click to disable this feed" : "Click to enable this feed",
           aria: { label: "#{feed.enabled? ? 'Disable' : 'Enable'} #{feed.name}" } do %>
@@ -125,6 +134,11 @@
           <i class="bi bi-three-dots"></i><span class="visually-hidden">More actions for <%= feed.name %></span>
         </button>
         <ul class="dropdown-menu dropdown-menu-end shadow-sm">
+          <li>
+            <%= link_to admin_publisher_path(publisher), class: "dropdown-item" do %>
+              <i class="bi bi-building me-2"></i>Publisher: <%= publisher.name %>
+            <% end %>
+          </li>
           <li>
             <%= link_to admin_articles_path(feed_id: feed.id), class: "dropdown-item" do %>
               <i class="bi bi-newspaper me-2"></i>View articles
