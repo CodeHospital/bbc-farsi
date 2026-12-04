@@ -4,13 +4,13 @@
   the next task generated for that step uses it; older versions stay available to revert to.
 </p>
 
-<table class="table table-hover table-sm">
+<table class="table table-hover table-sm" data-controller="sortable-table">
   <thead>
     <tr>
-      <th>Key</th>
-      <th>Name</th>
-      <th>Version</th>
-      <th>Last updated</th>
+      <%= sortable_header "Key" %>
+      <%= sortable_header "Name" %>
+      <%= sortable_header "Version", type: :number %>
+      <%= sortable_header "Last updated", type: :number %>
       <th></th>
     </tr>
   </thead>
@@ -19,14 +19,14 @@
       <tr>
         <td><code><%= prompt.key %></code></td>
         <td><%= link_to prompt.name, admin_prompt_path(prompt) %></td>
-        <td>
+        <td data-sort-value="<%= prompt.current_prompt_version&.number || 0 %>">
           <% if prompt.current_prompt_version %>
             <span class="badge bg-secondary">v<%= prompt.current_prompt_version.number %></span>
           <% else %>
             <span class="text-muted">— not seeded —</span>
           <% end %>
         </td>
-        <td><small class="text-muted"><%= prompt.current_prompt_version&.created_at&.strftime("%b %d, %Y %H:%M") || "—" %></small></td>
+        <td data-sort-value="<%= prompt.current_prompt_version&.created_at.to_i %>"><small class="text-muted"><%= prompt.current_prompt_version&.created_at&.strftime("%b %d, %Y %H:%M") || "—" %></small></td>
         <td><%= link_to "Edit", edit_admin_prompt_path(prompt), class: "btn btn-xs btn-outline-primary" %></td>
       </tr>
     <% end %>

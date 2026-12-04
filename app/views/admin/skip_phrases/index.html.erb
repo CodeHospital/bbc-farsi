@@ -31,9 +31,9 @@
 <% if @skip_phrases.empty? %>
   <div class="alert alert-info">No skip phrases — every feed entry will be ingested.</div>
 <% else %>
-  <table class="table table-hover align-middle">
+  <table class="table table-hover align-middle" data-controller="sortable-table">
     <thead class="table-light">
-      <tr><th>Phrase</th><th>Matches against</th><th>Status</th><th></th></tr>
+      <tr><%= sortable_header "Phrase" %><%= sortable_header "Matches against" %><%= sortable_header "Status" %><th></th></tr>
     </thead>
     <tbody>
       <% @skip_phrases.select(&:persisted?).each do |skip_phrase| %>

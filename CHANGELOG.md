@@ -2,6 +2,14 @@
 
 All notable changes to this project will be documented in this file.
 
+## 2026-12-04 — Sortable admin lists
+
+- User prompt: "all admin listings should be sortable".
+- Paginated lists sort on the server across all pages (click a column header; again to reverse): Activity Log, Reports, Pending Edits, Tags. Shared code: `SortableList`.
+- Lists shown whole sort in the browser (`sortable_header`): Users, Prompts, Skip Phrases, Publishers, the Analytics tables, the Dashboard tables, scheduled posts, story-zip downloads. Numbers with thousands separators now sort correctly.
+- Lists that were already sortable are unchanged. Detail pages (one article, one task) are not listings and are left as they are.
+- No migration.
+
 ## 2026-12-04 — Publishers, and Persian publisher hashtags
 
 - User prompts: "the publisher_name hashtag should be in farsi when posting farsi posts"; "should we refactor the publisher out? it would make it easier to manage feeds too"; "let's do this and refactor current changes too".

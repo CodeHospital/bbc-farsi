@@ -153,12 +153,12 @@
         </div>
         <details class="mt-2 small">
           <summary class="text-muted">Show as table</summary>
-          <table class="table table-sm mt-2 mb-0">
-            <thead><tr><th>Day</th><th class="text-end">Ingested</th><th class="text-end">Posted</th></tr></thead>
+          <table class="table table-sm mt-2 mb-0" data-controller="sortable-table">
+            <thead><tr><%= sortable_header "Day", type: :number %><%= sortable_header "Ingested", type: :number, class: "text-end" %><%= sortable_header "Posted", type: :number, class: "text-end" %></tr></thead>
             <tbody>
               <% @daily_activity.reverse_each do |day_row| %>
                 <tr>
-                  <td><%= l(day_row[:date], format: "%a %-d %b") %></td>
+                  <td data-sort-value="<%= day_row[:date].to_time.to_i %>"><%= l(day_row[:date], format: "%a %-d %b") %></td>
                   <td class="text-end"><%= number_with_delimiter(day_row[:ingested]) %></td>
                   <td class="text-end"><%= number_with_delimiter(day_row[:posted]) %></td>
                 </tr>
@@ -193,8 +193,8 @@
           </div>
         </div>
         <% if @task_queue[:by_kind].any? %>
-          <table class="table table-sm small mb-2">
-            <thead><tr><th class="text-muted fw-normal">Kind</th><th class="text-muted fw-normal text-end">Pending</th><th class="text-muted fw-normal text-end">Running</th></tr></thead>
+          <table class="table table-sm small mb-2" data-controller="sortable-table">
+            <thead><tr><%= sortable_header "Kind", class: "text-muted fw-normal" %><%= sortable_header "Pending", type: :number, class: "text-muted fw-normal text-end" %><%= sortable_header "Running", type: :number, class: "text-muted fw-normal text-end" %></tr></thead>
             <tbody>
               <% @task_queue[:by_kind].each do |kind_row| %>
                 <tr>

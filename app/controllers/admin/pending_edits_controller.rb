@@ -4,6 +4,7 @@
 # withdraw them while still pending.
 class Admin::PendingEditsController < Admin::BaseController
   include Pagy::Method
+  include SortableList
 
   before_action :set_pending_edit, only: %i[show approve reject destroy]
   before_action :require_edit_reviewer!, only: %i[approve reject]
@@ -14,7 +15,14 @@ class Admin::PendingEditsController < Admin::BaseController
     @status        = PendingEdit::STATUSES.include?(params[:status]) ? params[:status] : "pending"
 
     pending_edits = base.where(status: @status).includes(:author, :reviewer, :editable)
-    pending_edits = @status == "pending" ? pending_edits.latest_first : pending_edits.order(reviewed_at: :desc)
+    time = @status == "pending" ? "pending_edits.updated_at" : "pending_edits.created_at"
+    columns = { "record" => "pending_edits.editable_type", "author" => "LOWER(COALESCE(authors.username, ''))", "time" => time,
+                "reviewer" => "LOWER(COALESCE(reviewers.username, ''))", "reviewed" => "pending_edits.reviewed_at" }
+    default = @status == "pending" ? "time" : "reviewed"
+    pending_edits = pending_edits
+      .joins("LEFT JOIN users authors ON authors.id = pending_edits.author_id")
+      .joins("LEFT JOIN users reviewers ON reviewers.id = pending_edits.reviewer_id")
+      .order(sort_order(columns, default:, tiebreak: "pending_edits.id DESC"))
     @pagy, @pending_edits = pagy(pending_edits)
   end
 

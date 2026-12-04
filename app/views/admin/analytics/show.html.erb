@@ -83,13 +83,13 @@
       <div class="card">
         <div class="card-header fw-semibold">Top articles</div>
         <% if @top_articles.any? %>
-          <table class="table table-sm table-hover mb-0">
+          <table class="table table-sm table-hover mb-0" data-controller="sortable-table">
             <thead>
               <tr>
-                <th>#</th><th>Title</th>
-                <th class="text-end">FA views</th>
-                <th class="text-end">EN views</th>
-                <th class="text-end">Total</th>
+                <%= sortable_header "#", type: :number %><%= sortable_header "Title" %>
+                <%= sortable_header "FA views", type: :number, class: "text-end" %>
+                <%= sortable_header "EN views", type: :number, class: "text-end" %>
+                <%= sortable_header "Total", type: :number, class: "text-end" %>
                 <th></th>
               </tr>
             </thead>
@@ -122,14 +122,14 @@
       <div class="card">
         <div class="card-header fw-semibold">Top countries</div>
         <% if @by_country.any? %>
-          <table class="table table-sm table-hover mb-0">
+          <table class="table table-sm table-hover mb-0" data-controller="sortable-table">
             <thead>
-              <tr><th>Country</th><th class="text-end">Views</th></tr>
+              <tr><%= sortable_header "Country" %><%= sortable_header "Views", type: :number, class: "text-end" %></tr>
             </thead>
             <tbody>
               <% @by_country.each do |code, count| %>
                 <tr>
-                  <td>
+                  <td data-sort-value="<%= code %>">
                     <%= country_flag(code) %> <strong><%= code %></strong>
                     <small class="text-muted"><%= country_name(code) %></small>
                   </td>
@@ -159,9 +159,9 @@
     <div class="card mt-4">
       <div class="card-header fw-semibold">Top search keywords</div>
       <% if @top_searches.any? %>
-        <table class="table table-sm table-hover mb-0">
+        <table class="table table-sm table-hover mb-0" data-controller="sortable-table">
           <thead>
-            <tr><th>#</th><th>Keyword</th><th class="text-end">Searches</th><th></th></tr>
+            <tr><%= sortable_header "#", type: :number %><%= sortable_header "Keyword" %><%= sortable_header "Searches", type: :number, class: "text-end" %><th></th></tr>
           </thead>
           <tbody>
             <% @top_searches.each_with_index do |(keyword, count), idx| %>

@@ -15,7 +15,7 @@
   <p class="text-muted">No <%= @status %> reports.</p>
 <% else %>
   <table class="table table-hover align-middle">
-    <thead><tr><th>Article</th><th>Reason</th><th>Details</th><th>Edition</th><th>Reported</th><th></th></tr></thead>
+    <thead><tr><th><%= sort_link "article", "Article" %></th><th><%= sort_link "reason", "Reason" %></th><th>Details</th><th><%= sort_link "edition", "Edition" %></th><th><%= sort_link "reported", "Reported" %></th><th></th></tr></thead>
     <tbody>
       <% @reports.each do |report| %>
         <tr id="report_<%= report.id %>">

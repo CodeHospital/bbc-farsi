@@ -48,6 +48,16 @@ module ApplicationHelper
     @manual_edit_review_count ||= Translation.needs_manual_edit.count
   end
 
+  # Header of a column sorted in the browser, for a list shown whole on one
+  # page (<table data-controller="sortable-table">). `type: :number` sorts
+  # numerically; give cells a data-sort-value when their text isn't the
+  # value to sort by (dates, badges).
+  def sortable_header(label, type: :string, **options)
+    data = { action: "click->sortable-table#sort" }
+    data[:sort_type] = "number" if type == :number
+    tag.th(label, **options, data: data.merge(options.fetch(:data, {})))
+  end
+
   # Generic sortable column header link.
   # Preserves all current query params, toggles direction for the active column,
   # and resets pagination. Uses ▲/▼ to indicate the active sort direction.

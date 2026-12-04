@@ -19,10 +19,13 @@
   <div class="col-md-6">
     <div class="card h-100"><div class="card-body">
       <h3 class="h6">Downloads on the site, last <%= @daily_views.size %> days (UTC)</h3>
-      <table class="table table-sm mb-0 daily-views">
+      <table class="table table-sm mb-0 daily-views" data-controller="sortable-table">
+        <thead><tr><%= sortable_header "Day" %><%= sortable_header "Downloads", type: :number, class: "text-end" %></tr></thead>
+        <tbody>
         <% @daily_views.each do |day, count| %>
           <tr><td><%= day.iso8601 %></td><td class="text-end"><%= count %></td></tr>
         <% end %>
+        </tbody>
       </table>
     </div></div>
   </div>

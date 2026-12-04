@@ -8,9 +8,9 @@
   Persian posts), and the name and home page are shown as the story's source. Each feed has one publisher.
 </p>
 
-<table class="table table-sm align-middle publishers">
+<table class="table table-sm align-middle publishers" data-controller="sortable-table">
   <thead>
-    <tr><th>Name</th><th>Persian name</th><th>Domain</th><th>Country</th><th class="text-end">Feeds</th><th></th></tr>
+    <tr><%= sortable_header "Name" %><%= sortable_header "Persian name" %><%= sortable_header "Domain" %><%= sortable_header "Country" %><%= sortable_header "Feeds", type: :number, class: "text-end" %><th></th></tr>
   </thead>
   <tbody>
     <% @publishers.each do |publisher| %>

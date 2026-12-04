@@ -7,6 +7,13 @@ class Admin::TagsController < Admin::BaseController
   before_action :require_tag_editor!, except: :index
   before_action :set_tag, only: %i[update destroy]
 
+  include SortableList
+
+  SORT_COLUMNS = {
+    "persian" => "LOWER(COALESCE(tags.name_fa, ''))", "english" => "LOWER(COALESCE(tags.name_en, ''))",
+    "articles" => "COUNT(article_tags.id)"
+  }.freeze
+
   def index
     tags = Tag.left_joins(:article_tags)
               .select("tags.*, COUNT(article_tags.id) AS articles_count")
@@ -17,7 +24,7 @@ class Admin::TagsController < Admin::BaseController
     end
     tags = tags.missing_translation if params[:missing] == "1"
     @missing_translation_count = Tag.missing_translation.count
-    @pagy, @tags = pagy(tags.order(Arel.sql("COUNT(article_tags.id) DESC, COALESCE(tags.name_fa, tags.name_en)")))
+    @pagy, @tags = pagy(tags.order(sort_order(SORT_COLUMNS, default: "articles", tiebreak: "COALESCE(tags.name_fa, tags.name_en), tags.id")))
     @new_tag = Tag.new
   end
 

@@ -4,10 +4,18 @@ class Admin::ArticleReportsController < Admin::BaseController
 
   before_action :require_edit_reviewer!
 
+  include SortableList
+
+  SORT_COLUMNS = {
+    "article" => "articles.title", "reason" => "article_reports.reason",
+    "edition" => "article_reports.edition", "reported" => "article_reports.created_at"
+  }.freeze
+
   def index
     @status_counts = ArticleReport.group(:status).count
     @status = ArticleReport::STATUSES.include?(params[:status]) ? params[:status] : "open"
-    @pagy, @reports = pagy(ArticleReport.where(status: @status).includes(:article, :reviewer).order(created_at: :desc, id: :desc))
+    @pagy, @reports = pagy(ArticleReport.where(status: @status).eager_load(:article).includes(:reviewer)
+      .order(sort_order(SORT_COLUMNS, default: "reported", tiebreak: "article_reports.id DESC")))
   end
 
   def update

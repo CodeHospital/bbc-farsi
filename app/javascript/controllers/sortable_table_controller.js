@@ -47,7 +47,8 @@ export default class extends Controller {
   cellSortValue(row, columnIndex, sortType) {
     const cell = row.cells[columnIndex]
     const rawValue = cell.dataset.sortValue ?? cell.textContent.trim()
-    return sortType === "number" ? parseFloat(rawValue) || 0 : rawValue.toLowerCase()
+    // Thousands separators ("1,234") would otherwise stop parseFloat early.
+    return sortType === "number" ? parseFloat(rawValue.replace(/[,\s]/g, "")) || 0 : rawValue.toLowerCase()
   }
 
   updateHeaderIndicators(activeHeader) {
