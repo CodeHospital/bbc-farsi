@@ -7,7 +7,7 @@
 module PostLinks
   module_function
 
-  def for(translation) = [ short_url(translation), source_url(translation) ].compact.join("\n")
+  def for(translation) = [ short_url(translation), source_url(translation) ].compact.join("\n\n")
 
   def source_url(translation) = translation.article.url.to_s.split("?").first
 
