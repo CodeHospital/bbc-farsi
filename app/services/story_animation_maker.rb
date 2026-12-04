@@ -1,17 +1,18 @@
-# Makes the daily story videos, one per story bubble, and sends each to the
-# admin bot for the admin to forward. A finished video is on the front page
-# even if sending it fails. When to run: StoryAnimationSetting.
+# Makes the daily story zips, one per story bubble, each holding the pictures
+# of its stories with their captions, and sends each to the admin bot for the
+# admin to forward. A finished zip is on the front page even if sending fails.
+# When to run: StoryAnimationSetting.
 class StoryAnimationMaker
   class Error < StandardError; end
 
   # How long after the set time a missed run is still made.
   CATCH_UP = 6.hours
-  # One sweep stops starting new videos after this; the next sweep continues.
+  # One sweep stops starting new zips after this; the next sweep continues.
   SWEEP_BUDGET = 10.minutes
   UPLOAD_TIMEOUT = 300 # seconds
 
   class << self
-    # Seconds between videos, to stay under Telegram's message limit.
+    # Seconds between zips, to stay under Telegram's message limit.
     attr_accessor :pause
 
     # Called every few minutes.
@@ -22,7 +23,7 @@ class StoryAnimationMaker
       StoryAnimation.remove_old_files
     end
 
-    # One failing video must not stop the others.
+    # One failing zip must not stop the others.
     def make_pending
       deadline = Time.current + SWEEP_BUDGET
       StoryAnimation.claimable.order(:id).each do |animation|
@@ -49,14 +50,14 @@ class StoryAnimationMaker
       @animation.update!(status: "done", error_message: nil)
     end
   rescue StandardError => e
-    Rails.logger.error "StoryAnimationMaker: video #{@animation.id}: #{e.class}: #{e.message}"
+    Rails.logger.error "StoryAnimationMaker: zip #{@animation.id}: #{e.class}: #{e.message}"
     Sentry.capture_exception(e)
     @animation.update!(status: "failed", error_message: "#{e.class}: #{e.message}".truncate(1000))
   end
 
   private
 
-  def built? = @animation.file_key.present? && @animation.video_path.exist?
+  def built? = @animation.file_key.present? && @animation.zip_path.exist?
 
   def build
     stories = live_stories
@@ -67,7 +68,8 @@ class StoryAnimationMaker
     pictures = drawn.map(&:last)
     key = "#{@animation.id}-#{SecureRandom.hex(8)}"
     FileUtils.mkdir_p(StoryAnimation.directory)
-    StoryVideo.build(pictures, StoryAnimation.directory.join("#{key}.mp4"))
+    entries = drawn.map { |story, picture| StoryZip::Entry.new(picture:, caption: StoryZip.caption(story)) }
+    StoryZip.build(entries, StoryAnimation.directory.join("#{key}.zip"))
     FileUtils.cp(pictures.first, StoryAnimation.directory.join("#{key}.jpg"))
     @animation.update!(file_key: key, story_count: drawn.size, translation_ids: drawn.map { |story, _| story.id })
   end
@@ -90,19 +92,23 @@ class StoryAnimationMaker
   def caption
     helpers = ApplicationController.helpers
     day = helpers.jalali_date_string(@animation.story_animation_run.day)
-    text = "🎬 #{@animation.name} | #{day} (#{helpers.to_persian_digits(@animation.story_count)} خبر)"
+    text = "🗂 #{@animation.name} | #{day} (#{helpers.to_persian_digits(@animation.story_count)} خبر)"
     text += " — بخش #{helpers.to_persian_digits("#{@animation.part}/#{@animation.total_parts}")}" if @animation.total_parts > 1
     text
   end
 
   # A plain request, because the bot gem's timeout is too short for uploads.
+  # The copy gives the file a readable name in Telegram.
   def upload
-    File.open(@animation.video_path) do |file|
-      response = HTTParty.post("https://api.telegram.org/bot#{TelegramAdminBot.bot_token}/sendAnimation",
-                               multipart: true, timeout: UPLOAD_TIMEOUT,
-                               body: { chat_id: TelegramAdminBot.chat_id, caption:, animation: file,
-                                       width: StoryPicture::WIDTH, height: StoryPicture::HEIGHT })
-      raise Error, "Telegram refused the video: #{response.code} #{response.body.to_s.truncate(300)}" unless response.success?
+    Dir.mktmpdir("story-zip") do |directory|
+      named = File.join(directory, @animation.download_name)
+      FileUtils.cp(@animation.zip_path, named)
+      File.open(named) do |file|
+        response = HTTParty.post("https://api.telegram.org/bot#{TelegramAdminBot.bot_token}/sendDocument",
+                                 multipart: true, timeout: UPLOAD_TIMEOUT,
+                                 body: { chat_id: TelegramAdminBot.chat_id, caption:, document: file })
+        raise Error, "Telegram refused the zip: #{response.code} #{response.body.to_s.truncate(300)}" unless response.success?
+      end
     end
   end
 end

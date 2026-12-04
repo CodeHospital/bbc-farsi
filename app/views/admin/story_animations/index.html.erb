@@ -1,5 +1,5 @@
-<h2 class="mb-3">Story Videos</h2>
-<p class="text-muted">One video per story bubble, made every day, sent to the admin bot and shown on the Persian front page.</p>
+<h2 class="mb-3">Story Zips</h2>
+<p class="text-muted">One zip of story pictures per story bubble, made every day, sent to the admin bot and offered on the Persian front page.</p>
 
 <div class="row g-4 mb-4">
   <% if current_user.admin? %>
@@ -12,13 +12,13 @@
           <% @setting.errors.full_messages.each do |message| %><div class="text-danger small"><%= message %></div><% end %>
           <div class="col-12"><%= f.submit "Save time", class: "btn btn-primary btn-sm" %></div>
         <% end %>
-        <p class="text-muted small mt-2 mb-0">Videos cover the news since the last set. If you pick a time that passed less than 6 hours ago, and that day has no videos yet, they are made right away.</p>
+        <p class="text-muted small mt-2 mb-0">Zips cover the news since the last set. If you pick a time that passed less than 6 hours ago, and that day has no zips yet, they are made right away.</p>
       </div></div>
     </div>
   <% end %>
   <div class="col-md-6">
     <div class="card h-100"><div class="card-body">
-      <h3 class="h6">Views on the site, last <%= @daily_views.size %> days (UTC)</h3>
+      <h3 class="h6">Downloads on the site, last <%= @daily_views.size %> days (UTC)</h3>
       <table class="table table-sm mb-0 daily-views">
         <% @daily_views.each do |day, count| %>
           <tr><td><%= day.iso8601 %></td><td class="text-end"><%= count %></td></tr>
@@ -29,24 +29,29 @@
 </div>
 
 <% if @runs.empty? %>
-  <div class="alert alert-info">No videos yet.</div>
+  <div class="alert alert-info">No zips yet.</div>
 <% end %>
 <% @runs.each do |run| %>
   <% animations = run.story_animations %>
   <h3 class="h5 mt-4"><%= run.day.iso8601 %>
-    <small class="text-muted"><%= pluralize(animations.size, "video") %>, <%= pluralize(animations.sum { |animation| @views[animation.id] || 0 }, "view") %></small>
+    <small class="text-muted"><%= pluralize(animations.size, "zip") %>, <%= pluralize(animations.sum { |animation| @views[animation.id] || 0 }, "download") %></small>
   </h3>
   <div class="row g-3">
     <% animations.each do |animation| %>
       <div class="col-6 col-md-4 col-xl-3" id="story_animation_<%= animation.id %>">
         <div class="card h-100">
           <% if animation.file_key %>
-            <video controls playsinline preload="none" class="card-img-top" style="aspect-ratio: 9/16; background: #111"
-                   poster="<%= poster_admin_story_animation_path(animation) %>" src="<%= video_admin_story_animation_path(animation) %>"></video>
+            <img src="<%= poster_admin_story_animation_path(animation) %>" alt="" loading="lazy" class="card-img-top"
+                 style="aspect-ratio: 9/16; object-fit: cover; background: #111">
           <% end %>
           <div class="card-body p-2 small">
             <strong dir="auto"><%= animation.title %></strong><br>
-            <%= pluralize(animation.story_count, "story") %> · <strong><%= pluralize(@views[animation.id] || 0, "view") %></strong><br>
+            <%= pluralize(animation.story_count, "story") %> · <strong><%= pluralize(@views[animation.id] || 0, "download") %></strong><br>
+            <% if animation.zip? %>
+              <%= link_to "Download zip", download_admin_story_animation_path(animation), class: "d-inline-block mb-1" %><br>
+            <% elsif animation.file_key %>
+              <span class="text-muted">Old video, not a zip</span><br>
+            <% end %>
             <span class="badge bg-<%= { "done" => "success", "failed" => "danger" }.fetch(animation.status, "secondary") %>"><%= animation.status %></span>
             <% if animation.sent_at %><span class="badge bg-info text-dark">sent to bot</span><% end %>
             <% unless animation.published? %><span class="badge bg-warning text-dark">hidden</span><% end %>

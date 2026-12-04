@@ -8,7 +8,7 @@ class StoryAnimationsControllerTest < ActionDispatch::IntegrationTest
     run = StoryAnimationRun.create!(day: Date.yesterday, starts_at: 1.day.ago, ends_at: Time.current, planned_at: Time.current)
     @animation = run.story_animations.create!(bubble_key: "posted", name: "خواندنی‌ها", position: 0, status: "done",
                                              translation_ids: [ @story.id ], file_key: "1-abc", story_count: 1)
-    File.write(@animation.video_path, "0123456789")
+    File.write(@animation.zip_path, "0123456789")
     File.write(@animation.poster_path, "jpg")
   end
 
@@ -17,59 +17,69 @@ class StoryAnimationsControllerTest < ActionDispatch::IntegrationTest
     StoryAnimation.directory = nil
   end
 
-  test "the Persian front page shows the videos, other pages don't" do
+  test "the Persian front page offers the zips, other pages don't" do
     get root_path
-    assert_select ".story-videos video[src=?]", video_path, 1
+    assert_select ".story-zips a[href=?][download=?]", zip_url, "khabarestan-#{Date.yesterday.iso8601}-1.zip", 1
     get en_root_path
-    assert_select ".story-videos", 0
+    assert_select ".story-zips", 0
     get category_path(category: "technology")
-    assert_select ".story-videos", 0
+    assert_select ".story-zips", 0
   end
 
-  test "serves the video whole and in ranges" do
-    get video_path
-    assert_response :success
-    assert_equal [ "video/mp4", "0123456789" ], [ response.media_type, response.body ]
+  test "an old video row is not offered" do
+    FileUtils.rm_f(@animation.zip_path)
+    File.write(@animation.old_video_path, "mp4")
+    get root_path
+    assert_select ".story-zips", 0
+    get zip_url
+    assert_response :not_found
+  end
 
-    get video_path, headers: { "Range" => "bytes=2-4" }
+  test "serves the zip as a download, whole and in ranges" do
+    get zip_url
+    assert_response :success
+    assert_equal [ "application/zip", "0123456789" ], [ response.media_type, response.body ]
+    assert_match(/\Aattachment; filename="khabarestan-[\d-]+-1\.zip"/, response.headers["Content-Disposition"])
+
+    get zip_url, headers: { "Range" => "bytes=2-4" }
     assert_response :partial_content
     assert_equal [ "234", "bytes 2-4/10" ], [ response.body, response.headers["Content-Range"] ]
 
-    get story_video_poster_path(id: @animation.id, key: "1-abc")
+    get story_zip_poster_path(id: @animation.id, key: "1-abc")
     assert_equal "image/jpeg", response.media_type
   end
 
-  test "hidden, withdrawn and wrongly addressed videos are not served" do
-    get story_video_path(id: @animation.id, key: "guess")
+  test "hidden, withdrawn and wrongly addressed zips are not served" do
+    get story_zip_path(id: @animation.id, key: "guess")
     assert_response :not_found
     @story.archive!
-    get video_path
+    get zip_url
     assert_response :not_found
     @story.unarchive!
     @animation.update!(published: false)
-    get video_path
+    get zip_url
     assert_response :not_found
-    post story_video_view_path(id: @animation.id), headers: BROWSER
+    post story_zip_view_path(id: @animation.id), headers: BROWSER
     assert_response :not_found
   end
 
-  test "counts plays per day, but not bots or a repeat visitor" do
+  test "counts downloads per day, but not bots or a repeat visitor" do
     Rails.stub(:cache, ActiveSupport::Cache::MemoryStore.new) do
-      2.times { post story_video_view_path(id: @animation.id), headers: BROWSER }
-      post story_video_view_path(id: @animation.id), headers: { "User-Agent" => "Googlebot/2.1" }
-      post story_video_view_path(id: @animation.id), headers: BROWSER.merge("REMOTE_ADDR" => "203.0.113.9")
+      2.times { post story_zip_view_path(id: @animation.id), headers: BROWSER }
+      post story_zip_view_path(id: @animation.id), headers: { "User-Agent" => "Googlebot/2.1" }
+      post story_zip_view_path(id: @animation.id), headers: BROWSER.merge("REMOTE_ADDR" => "203.0.113.9")
     end
     assert_response :no_content
     assert_equal [ [ Date.current, 2 ] ], StoryAnimationView.pluck(:day, :count)
   end
 
-  test "admin sees videos and views, sets the time, hides and shows" do
+  test "admin sees zips and downloads, sets the time, hides and shows" do
     log_in_as
     StoryAnimationView.create!(story_animation: @animation, day: Date.current, count: 7)
     get admin_story_animations_path
-    assert_select "#story_animation_#{@animation.id}", /7 views/
+    assert_select "#story_animation_#{@animation.id}", /7 downloads/
     assert_select ".daily-views td", "7"
-    get video_admin_story_animation_path(@animation)
+    get download_admin_story_animation_path(@animation)
     assert_equal "0123456789", response.body
 
     patch settings_admin_story_animations_path, params: { story_animation_setting: { send_time: "21:15", time_zone: "Europe/Berlin" } }
@@ -85,7 +95,7 @@ class StoryAnimationsControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "only admins change settings, and visitors see nothing in the admin" do
-    get video_admin_story_animation_path(@animation)
+    get download_admin_story_animation_path(@animation)
     assert_redirected_to admin_login_path
     log_in_as(create_editor_user)
     get admin_story_animations_path
@@ -97,5 +107,5 @@ class StoryAnimationsControllerTest < ActionDispatch::IntegrationTest
 
   private
 
-  def video_path = story_video_path(id: @animation.id, key: "1-abc")
+  def zip_url = story_zip_path(id: @animation.id, key: "1-abc")
 end

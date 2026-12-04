@@ -99,10 +99,10 @@ Rails.application.routes.draw do
       # Anonymous reader reports awaiting review.
       resources :article_reports, only: %i[index update]
 
-      # Daily story videos.
+      # Daily story zips.
       resources :story_animations, only: %i[index update] do
         member do
-          get  :video
+          get  :download
           get  :poster
           post :retry
         end
@@ -234,10 +234,10 @@ Rails.application.routes.draw do
     # Short story links (ShortLink); also on the short host.
     get "l/:code", to: "news#short_link", as: :short_link, constraints: { code: ShortLink::CODE_PATTERN }, format: false
 
-    # Daily story videos (StoryAnimationsController).
-    get  "media/story-videos/:id/:key.mp4", to: "story_animations#video",  as: :story_video,        format: false
-    get  "media/story-videos/:id/:key.jpg", to: "story_animations#poster", as: :story_video_poster, format: false
-    post "media/story-videos/:id/view",     to: "story_animations#view",   as: :story_video_view,   format: false
+    # Daily story zips (StoryAnimationsController).
+    get  "media/story-zips/:id/:key.zip", to: "story_animations#download", as: :story_zip,        format: false
+    get  "media/story-zips/:id/:key.jpg", to: "story_animations#poster",   as: :story_zip_poster, format: false
+    post "media/story-zips/:id/view",     to: "story_animations#view",     as: :story_zip_view,   format: false
 
     # Public "magic link" for proposing an edit to one article without an
     # account (see EditLink / GuestEditsController).

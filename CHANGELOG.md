@@ -2,6 +2,16 @@
 
 All notable changes to this project will be documented in this file.
 
+## 2026-12-04 — Daily story zips instead of videos
+
+- User prompts: "instead of creating gifs, zip all the images"; "for every image file add a text file containing the caption for that image".
+- Each story bubble's daily file is now a zip of its story pictures (`StoryZip`, 01.jpg, 02.jpg… in story order) instead of an MP4.
+- Next to each picture is its caption (01.txt, 02.txt…, UTF-8): the same text as the WhatsApp and Instagram posts (headline with hashtags, story text, short link, source), cut to Instagram's 2,200 characters. It is sent to the admin bot as a file named like `khabarestan-2026-12-02-1.zip`.
+- The Persian front page shows each bubble's first picture with a download button. The admin page (now **Story Zips**) shows the same, with a download link, and counts downloads instead of plays.
+- Videos made before this change are no longer shown on the site. Their files are removed after 30 days as before.
+- ffmpeg is removed from the Docker image.
+- No migration.
+
 ## 2026-12-03 — Short link in channel posts
 
 - User prompt: "add the short link before the original news source so user can click on both".

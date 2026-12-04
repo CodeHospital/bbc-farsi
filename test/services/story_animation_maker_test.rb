@@ -1,7 +1,7 @@
 require "test_helper"
 
 class StoryAnimationMakerTest < ActiveSupport::TestCase
-  SEND_URL = "https://api.telegram.org/botadmin-bot-token/sendAnimation".freeze
+  SEND_URL = "https://api.telegram.org/botadmin-bot-token/sendDocument".freeze
   # 00:30 on 3 December in Tehran (UTC+3:30).
   AFTER_MIDNIGHT = Time.utc(2026, 12, 2, 21, 0)
 
@@ -18,7 +18,7 @@ class StoryAnimationMakerTest < ActiveSupport::TestCase
     restore_telegram_admin_bot_config
   end
 
-  test "makes and sends one video per bubble, once" do
+  test "makes and sends one zip per bubble, once" do
     older = story(Time.utc(2026, 12, 2, 10, 0), @feeds[0])
     newer = story(Time.utc(2026, 12, 2, 12, 0), @feeds[1])
     posted = story(Time.utc(2026, 12, 2, 9, 0), @feeds[0])
@@ -30,11 +30,14 @@ class StoryAnimationMakerTest < ActiveSupport::TestCase
     2.times { run_due }
 
     assert_requested upload, times: 3
+    assert_requested(:post, SEND_URL) { |request| request.body.include?('filename="khabarestan-2026-12-02-1.zip"') }
     run = StoryAnimationRun.sole
     assert_equal Date.new(2026, 12, 2), run.day
     assert_equal [ [ "posted", [ posted.id ] ], [ @feeds[1].id.to_s, [ newer.id ] ], [ @feeds[0].id.to_s, [ older.id ] ] ],
                  run.story_animations.map { |row| [ row.bubble_key, row.translation_ids ] }
-    assert run.story_animations.all? { |row| row.status == "done" && row.sent_at && row.video_path.exist? && row.poster_path.exist? }
+    assert run.story_animations.all? { |row| row.status == "done" && row.sent_at && row.zip_path.exist? && row.poster_path.exist? }
+    assert_equal [ StoryZip.caption(newer) ], @packed[1].map(&:caption)
+    assert_includes @packed[1].sole.caption, PostLinks.for(newer)
   end
 
   test "a failed send is retried without rebuilding, and does not stop the others" do
@@ -62,7 +65,7 @@ class StoryAnimationMakerTest < ActiveSupport::TestCase
     assert_requested upload, times: 4
   end
 
-  test "a busy bubble is split, and without a bot videos are still published" do
+  test "a busy bubble is split, and without a bot zips are still published" do
     stub_telegram_admin_bot_config(bot_token: nil)
     51.times { |minute| story(Time.utc(2026, 12, 2, 12, minute), @feeds[0]) }
     run_due
@@ -71,7 +74,7 @@ class StoryAnimationMakerTest < ActiveSupport::TestCase
     assert_nil StoryAnimation.first.sent_at
   end
 
-  test "stories unpublished before or after making the video never show" do
+  test "stories unpublished before or after making the zip never show" do
     kept = story(Time.utc(2026, 12, 2, 12, 0), @feeds[0])
     removed = story(Time.utc(2026, 12, 2, 13, 0), @feeds[0])
     stub_request(:post, SEND_URL).to_return(status: 200)
@@ -107,7 +110,7 @@ class StoryAnimationMakerTest < ActiveSupport::TestCase
     stub_request(:post, SEND_URL).to_return(status: 200)
     story(Time.utc(2026, 12, 2, 12, 0), @feeds[0])
     run_due
-    path = StoryAnimation.sole.video_path
+    path = StoryAnimation.sole.zip_path
     travel_to AFTER_MIDNIGHT + 31.days
     StoryAnimation.remove_old_files
     assert_not path.exist?
@@ -121,11 +124,12 @@ class StoryAnimationMakerTest < ActiveSupport::TestCase
   end
 
   def run_due
-    draw = ->(_pictures, output) { File.write(output, "mp4"); output }
+    @packed ||= []
+    pack = ->(entries, output) { @packed << entries; File.write(output, "zip"); output }
     still = StoryAnimation.directory.join("still")
     File.write(still, "jpg")
     picture = Object.new
     picture.define_singleton_method(:safely_ensure) { still }
-    StoryPicture.stub(:new, picture) { StoryVideo.stub(:build, draw) { StoryAnimationMaker.run_due } }
+    StoryPicture.stub(:new, picture) { StoryZip.stub(:build, pack) { StoryAnimationMaker.run_due } }
   end
 end

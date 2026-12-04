@@ -1,7 +1,7 @@
-# Daily story videos: when they are made, the videos of each day, their views.
+# Daily story zips: when they are made, the zips of each day, their downloads.
 class Admin::StoryAnimationsController < Admin::BaseController
   include Pagy::Method
-  include ServesStoryVideos
+  include ServesStoryFiles
 
   before_action :require_admin!, only: %i[update retry settings]
 
@@ -15,7 +15,7 @@ class Admin::StoryAnimationsController < Admin::BaseController
   def settings
     @setting = StoryAnimationSetting.current
     if @setting.update(params.require(:story_animation_setting).permit(:send_time, :time_zone))
-      redirect_to admin_story_animations_path, notice: "Videos will be made daily at #{@setting.send_time} (#{@setting.time_zone})."
+      redirect_to admin_story_animations_path, notice: "Zips will be made daily at #{@setting.send_time} (#{@setting.time_zone})."
     else
       load_lists
       render :index, status: :unprocessable_entity
@@ -28,15 +28,19 @@ class Admin::StoryAnimationsController < Admin::BaseController
     animation.update!(published: params[:published] == "1")
     Rails.cache.delete("story_animations/front_page")
     redirect_back fallback_location: admin_story_animations_path,
-                  notice: animation.published? ? "Video is on the site." : "Video is hidden from the site."
+                  notice: animation.published? ? "Zip is on the site." : "Zip is hidden from the site."
   end
 
   def retry
     StoryAnimation.where(status: "failed").find(params[:id]).retry!
-    redirect_back fallback_location: admin_story_animations_path, notice: "The video will be tried again in a few minutes."
+    redirect_back fallback_location: admin_story_animations_path, notice: "The zip will be tried again in a few minutes."
   end
 
-  def video  = send_story_file(StoryAnimation.with_file.find(params[:id]).video_path)
+  def download
+    animation = StoryAnimation.with_file.find(params[:id])
+    send_story_file(animation.zip_path, filename: animation.download_name)
+  end
+
   def poster = send_story_file(StoryAnimation.with_file.find(params[:id]).poster_path)
 
   private

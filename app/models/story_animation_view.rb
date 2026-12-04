@@ -1,4 +1,4 @@
-# How many times a story video was played on the site on one day (UTC).
+# How many times a story zip was downloaded on the site on one day (UTC).
 # Visitors are not stored.
 class StoryAnimationView < ApplicationRecord
   belongs_to :story_animation

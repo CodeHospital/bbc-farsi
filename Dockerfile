@@ -17,7 +17,7 @@ WORKDIR /rails
 
 # Install base packages (libpq for the PostgreSQL client at runtime)
 RUN apt-get update -qq && \
-    apt-get install --no-install-recommends -y curl libjemalloc2 postgresql-client libvips ffmpeg && \
+    apt-get install --no-install-recommends -y curl libjemalloc2 postgresql-client libvips && \
     rm -rf /var/lib/apt/lists /var/cache/apt/archives
 
 # Set production environment

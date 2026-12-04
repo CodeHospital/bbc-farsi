@@ -23,7 +23,7 @@ namespace :bbc do
     puts "Fetched #{result[:feed_count]} scheduled feed(s), ingested #{result[:new_count]} new article(s)."
   end
 
-  desc "Make the latest due story videos now and send them to the admin bot"
+  desc "Make the latest due story zips now and send them to the admin bot"
   task story_animation: :environment do
     run = StoryAnimationRun.plan!(StoryAnimationSetting.current.last_due_at)
     StoryAnimationMaker.make_pending

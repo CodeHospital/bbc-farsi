@@ -1,16 +1,16 @@
-# Public story videos: the file, its still picture, and play counting.
+# Public story zips: the file, its cover picture, and download counting.
 class StoryAnimationsController < ApplicationController
-  include ServesStoryVideos
+  include ServesStoryFiles
 
-  # Counting a play needs no cookie or session.
+  # Counting a download needs no cookie or session.
   skip_forgery_protection only: :view
   BOT_PATTERN = /bot|crawl|spider|slurp|preview|headless|curl|wget|python/i
 
-  def video  = serve(:video_path)
-  def poster = serve(:poster_path)
+  def download = serve(:zip_path, zip: true)
+  def poster   = serve(:poster_path)
 
-  # POST, so crawlers following links never reach it. One play per visitor,
-  # video and day; the visitor is only a keyed hash in the cache.
+  # POST, so crawlers following links never reach it. One download per visitor,
+  # zip and day; the visitor is only a keyed hash in the cache.
   def view
     response.set_header("Cache-Control", "no-store")
     animation = StoryAnimation.find_by(id: params[:id])
@@ -22,13 +22,13 @@ class StoryAnimationsController < ApplicationController
 
   private
 
-  # The random key in the address stops people walking through old videos.
-  def serve(path_method)
+  # The random key in the address stops people walking through old zips.
+  def serve(path_method, zip: false)
     animation = StoryAnimation.find_by(id: params[:id], file_key: params[:key].to_s)
     return head(:not_found) unless animation&.visible?
 
     expires_in 10.minutes, public: true
-    send_story_file(animation.public_send(path_method))
+    send_story_file(animation.public_send(path_method), filename: (animation.download_name if zip))
   end
 
   def countable?(animation)
