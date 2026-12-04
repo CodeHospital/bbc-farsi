@@ -2,6 +2,16 @@
 
 All notable changes to this project will be documented in this file.
 
+## 2026-12-04 — Publishers, and Persian publisher hashtags
+
+- User prompts: "the publisher_name hashtag should be in farsi when posting farsi posts"; "should we refactor the publisher out? it would make it easier to manage feeds too"; "let's do this and refactor current changes too".
+- Publishers are now a table (`NewsPublisher`): English and Persian name, domain, home page, country. Each feed has one. The feed's source only says how it is fetched.
+- New **Publishers** page in the admin; the feed form has a publisher choice. Left blank, a feed gets its publisher from the built-in catalogs, or one named after it at its own address.
+- Persian posts and share buttons use the Persian publisher name in the hashtag (`#بی‌بی‌سی #انگلیس`); English keeps `#BBC_News #United_Kingdom`.
+- The publisher name, domain and country constants in `Feed` and `NewsHelper` are gone.
+- **Migration:** `create_news_publishers` creates the publishers and links every feed; it stops if any feed is left without one.
+- The short link and the source in channel posts are separated by a blank line (tests updated).
+
 ## 2026-12-04 — Daily story zips instead of videos
 
 - User prompts: "instead of creating gifs, zip all the images"; "for every image file add a text file containing the caption for that image".

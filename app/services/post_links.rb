@@ -1,4 +1,4 @@
-# The links at the end of a channel post, one per line: our short link first
+# The links at the end of a channel post, each on its own line: our short link first
 # (apps preview the first link), then the original news source without its
 # tracking parameters.
 #

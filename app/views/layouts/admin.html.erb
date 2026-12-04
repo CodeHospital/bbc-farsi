@@ -80,6 +80,11 @@
               <i class="bi bi-rss"></i> Feeds
             <% end %>
           </li>
+          <li class="nav-item">
+            <%= link_to admin_publishers_path, class: "nav-link #{'active' if controller_name == 'publishers'}" do %>
+              <i class="bi bi-building"></i> Publishers
+            <% end %>
+          </li>
         <% end %>
         <li class="nav-item">
           <%= link_to admin_articles_path, class: "nav-link #{'active' if controller_name == 'articles'}" do %>

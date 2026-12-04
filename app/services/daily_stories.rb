@@ -25,7 +25,7 @@ module DailyStories
     StoryPool.published_translations.joins(:article).merge(Article.not_archived)
       .where("COALESCE(articles.published_at, translations.created_at) >= ? AND " \
              "COALESCE(articles.published_at, translations.created_at) < ?", from, to)
-      .includes(article: :feed)
+      .includes(article: { feed: :publisher })
       .order(created_at: :desc)
       .to_a.uniq(&:article_id)
   end

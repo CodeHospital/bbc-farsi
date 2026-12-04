@@ -49,11 +49,19 @@ class NewsHelperTest < ActionView::TestCase
     assert_equal "taz.de", source_domain(taz)
   end
 
-  test "an unknown source still renders without blowing up" do
+  test "a feed outside the catalogs is named after itself, at its own host" do
     feed = Feed.new(name: "Whatever", url: "https://example.com/rss.xml", category: "top", source: "unknown")
 
-    assert_equal "unknown", source_name(feed)
-    assert_equal "", source_domain(feed)
+    assert_equal "Whatever", source_name(feed)
+    assert_equal "example.com", source_domain(feed)
+  end
+
+  test "an edited publisher shows everywhere" do
+    feed = create_feed(source: "bbc")
+    feed.publisher.update!(name: "BBC World Service", domain: "bbc.co.uk")
+
+    assert_equal "BBC World Service", source_name(feed.reload)
+    assert_equal "bbc.co.uk", source_domain(feed)
   end
 
   # ── categories ──────────────────────────────────────────────────────────────

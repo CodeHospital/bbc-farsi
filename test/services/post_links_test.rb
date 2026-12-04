@@ -12,7 +12,7 @@ class PostLinksTest < ActiveSupport::TestCase
   teardown { restore_llmarkt_config }
 
   test "the short link comes before the source" do
-    assert_equal "#{@short}\n#{@source}", PostLinks.for(@translation)
+    assert_equal "#{@short}\n\n#{@source}", PostLinks.for(@translation)
   end
 
   test "no short link for a story that isn't on the site" do
@@ -26,7 +26,7 @@ class PostLinksTest < ActiveSupport::TestCase
   test "every channel's text has both links, even when the body is cut" do
     @translation.update!(translated_body: "متن بلند " * 2000)
     channel = create_channel(footer: "footer")
-    both = "#{@short}\n#{@source}"
+    both = "#{@short}\n\n#{@source}"
     texts = {
       telegram: TelegramPoster.new.send(:build_message, channel, @translation, limit: 1024),
       bale: BotApiPoster.new.send(:plain_message, @translation, channel, 1024),

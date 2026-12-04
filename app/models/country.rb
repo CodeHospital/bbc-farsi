@@ -26,7 +26,7 @@ module Country
     "VN" => "Vietnam",     "YE" => "Yemen"
   }.freeze
 
-  # Persian names for the countries our feeds publish from (Feed::SOURCE_COUNTRY_CODES),
+  # Persian names for the countries our feeds publish from (NewsPublisher#country_code),
   # used for the Persian country hashtag on shared posts.
   NAMES_FA = {
     "GB" => "انگلیس", "US" => "آمریکا", "DE" => "آلمان", "AU" => "استرالیا",

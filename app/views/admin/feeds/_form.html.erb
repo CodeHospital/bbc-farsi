@@ -22,6 +22,17 @@
   <div class="mb-3">
     <%= f.label :source, class: "form-label" %>
     <%= f.select :source, Feed::SOURCES, {}, class: "form-select" %>
+    <div class="form-text">How the feed is fetched.</div>
+  </div>
+  <div class="mb-3">
+    <%= f.label :publisher_id, "Publisher", class: "form-label" %>
+    <%= f.select :publisher_id, NewsPublisher.order(:name).pluck(:name, :id),
+          { include_blank: "Pick from the source and address" }, class: "form-select" %>
+    <div class="form-text">
+      Who wrote the stories: its name and country become the post hashtags.
+      Left blank, it is picked from the source (or the feed's address), and created if new.
+      <%= link_to "Manage publishers", admin_publishers_path %>.
+    </div>
   </div>
   <div class="mb-3">
     <%= f.label :fetch_hour, "Scheduled fetch", class: "form-label" %>

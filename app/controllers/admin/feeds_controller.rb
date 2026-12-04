@@ -119,7 +119,7 @@ class Admin::FeedsController < Admin::BaseController
   private
 
   def set_feed = @feed = Feed.find(params[:id])
-  def feed_params = params.require(:feed).permit(:name, :name_fa, :url, :category, :source, :enabled, :fetch_hour, autopost_target_channel_ids: [])
+  def feed_params = params.require(:feed).permit(:name, :name_fa, :url, :category, :source, :publisher_id, :enabled, :fetch_hour, autopost_target_channel_ids: [])
 
   # Computed once per request instead of once per row — the inline autopost
   # checkboxes on every feed row need the same channel list.
@@ -166,6 +166,7 @@ class Admin::FeedsController < Admin::BaseController
     feeds = feeds.where(enabled: false) if enabled_filter == "disabled"
     feeds = feeds.where(source: params[:source])     if params[:source].present?
     feeds = feeds.where(category: params[:category]) if params[:category].present?
+    feeds = feeds.where(publisher_id: params[:publisher_id]) if params[:publisher_id].present?
     feeds
   end
 

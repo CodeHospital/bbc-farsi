@@ -468,7 +468,7 @@ class NewsController < ApplicationController
     Article.not_archived
       .where.not(published_at: nil)
       .where.not(id: translated_article_ids)
-      .includes(:feed)
+      .includes(feed: :publisher)
       .order(published_at: :desc)
       .limit(limit)
       .map { |article| ArticleStory.new(article) }
@@ -523,7 +523,7 @@ class NewsController < ApplicationController
   # Completed, non-archived translations that actually have Persian text.
   # Refinements are ordinary Translation rows (prompt_name "refine"), so they
   # naturally appear here once completed.
-  def published_translations = StoryPool.published_translations.includes(article: :feed)
+  def published_translations = StoryPool.published_translations.includes(article: { feed: :publisher })
 
   # One story per article: the most recently created completed translation,
   # so a finished refinement supersedes the translation it improved. Shared,
@@ -550,7 +550,7 @@ class NewsController < ApplicationController
     if english_edition?
       Article.not_archived
         .where.not(published_at: nil)
-        .includes(:feed)
+        .includes(feed: :publisher)
         .where("LOWER(articles.title) LIKE ? OR LOWER(articles.description) LIKE ?", like, like)
         .order(published_at: :desc)
         .limit(30)

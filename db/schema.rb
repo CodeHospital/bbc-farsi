@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.0].define(version: 2026_12_03_000001) do
+ActiveRecord::Schema[8.0].define(version: 2026_12_04_000001) do
   create_table "article_reports", force: :cascade do |t|
     t.integer "article_id", null: false
     t.string "reason", null: false
@@ -117,6 +117,8 @@ ActiveRecord::Schema[8.0].define(version: 2026_12_03_000001) do
     t.datetime "last_scheduled_fetch_at"
     t.string "name_fa"
     t.integer "tag_id"
+    t.integer "publisher_id", null: false
+    t.index ["publisher_id"], name: "index_feeds_on_publisher_id"
     t.index ["tag_id"], name: "index_feeds_on_tag_id"
     t.index ["url"], name: "index_feeds_on_url", unique: true
   end
@@ -131,6 +133,17 @@ ActiveRecord::Schema[8.0].define(version: 2026_12_03_000001) do
     t.datetime "updated_at", null: false
     t.index ["country_name"], name: "index_ip_geolocations_on_country_name"
     t.index ["ip"], name: "index_ip_geolocations_on_ip", unique: true
+  end
+
+  create_table "news_publishers", force: :cascade do |t|
+    t.string "name", null: false
+    t.string "name_fa"
+    t.string "domain"
+    t.string "url"
+    t.string "country_code", limit: 2
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["name"], name: "index_news_publishers_on_name", unique: true
   end
 
   create_table "ollama_servers", force: :cascade do |t|
@@ -459,6 +472,7 @@ ActiveRecord::Schema[8.0].define(version: 2026_12_03_000001) do
   add_foreign_key "edit_links", "users", column: "created_by_id"
   add_foreign_key "feed_autopost_channels", "feeds"
   add_foreign_key "feed_autopost_channels", "telegram_channels"
+  add_foreign_key "feeds", "news_publishers", column: "publisher_id"
   add_foreign_key "feeds", "tags"
   add_foreign_key "pending_edits", "edit_links"
   add_foreign_key "pending_edits", "users", column: "author_id"

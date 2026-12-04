@@ -9,21 +9,12 @@ class Feed < ApplicationRecord
   # The feed's tag: an ordinary Tag (editable/removable like any other) that
   # every article taken from this feed starts with. Created on first use.
   belongs_to :tag, optional: true
+  # Who wrote the stories (see NewsPublisher). Picked from the catalogs when left
+  # empty, so every saved feed has one.
+  belongs_to :publisher, class_name: "NewsPublisher", inverse_of: :feeds
+  before_validation { publisher }
 
   SOURCES = %w[bbc nyt adhocnews heise germannews australianews israelnews france24 lemonde lefigaro].freeze
-
-  # Sources that aggregate many different publishers under one `source`, so
-  # publisher metadata (name/domain/home page) can't be derived from `source`
-  # alone the way it can for bbc/nyt/adhocnews/heise. See #publisher_info.
-  MULTI_PUBLISHER_SOURCES = %w[germannews australianews israelnews].freeze
-
-  # The country each source publishes from (ISO 3166-1 alpha-2, see Country).
-  # Used for the country hashtag on shared posts (see ShareHashtags).
-  SOURCE_COUNTRY_CODES = {
-    "bbc" => "GB", "nyt" => "US", "adhocnews" => "DE", "heise" => "DE",
-    "germannews" => "DE", "australianews" => "AU", "israelnews" => "IL",
-    "france24" => "FR", "lemonde" => "FR", "lefigaro" => "FR"
-  }.freeze
 
   # Hour-of-day slots a feed can be scheduled for. nil means "not scheduled",
   # which is the default — a feed is only auto-fetched once given an hour.
@@ -67,25 +58,11 @@ class Feed < ApplicationRecord
     autopost_channels.any?
   end
 
-  def multi_publisher_source? = MULTI_PUBLISHER_SOURCES.include?(source)
+  # The saved publisher, or the one NewsPublisher.for_feed picks for a new feed.
+  def publisher = super || (self.publisher = NewsPublisher.for_feed(self))
 
-  # 2-letter country code of the feed's publisher, or nil for an unknown source.
-  def country_code = SOURCE_COUNTRY_CODES[source]
-
-  # Publisher name/domain/home page for THIS feed, for sources that mix many
-  # publishers — nil for single-publisher sources (bbc/nyt/adhocnews/heise),
-  # where NewsHelper::SOURCE_INFO already answers by `source`. A feed an admin
-  # added by hand won't be in the catalog, so fall back to its own host.
-  def publisher_info
-    return nil unless multi_publisher_source?
-
-    self.class.const_get("#{source.upcase}_PUBLISHERS")[url] || derived_publisher_info
-  end
-
-  # The publisher's display name ("BBC News", "tagesschau", …).
-  def publisher_name
-    publisher_info&.dig(:name) || NewsHelper::SOURCE_INFO.dig(source, :name) || source.to_s
-  end
+  def publisher_name = publisher.name
+  def country_code = publisher.country_code
 
   # This feed's tag, creating it on first use: "BBC News · World" in English
   # and "BBC News · جهان" in Persian (left blank when the feed has no Persian
@@ -257,20 +234,6 @@ class Feed < ApplicationRecord
     "Telepolis"           => { url: "https://www.telepolis.de/feed.xml",                           category: "politics" }
   }.freeze
 
-  # Builds a { feed_url => { name:, domain:, url: } } publisher index for a
-  # multi-publisher catalog (see MULTI_PUBLISHER_SOURCES). Each entry's key is
-  # its Feed#name and doubles as its publisher's display name, unless the
-  # entry overrides that with `publisher:` — needed once a catalog holds
-  # several feeds from the *same* publisher (e.g. "tagesschau – Ausland" and
-  # "tagesschau – Wirtschaft" both attribute to publisher "tagesschau", not to
-  # their own section-qualified feed names).
-  def self.build_publisher_index(catalog)
-    catalog.to_h { |feed_name, attrs|
-      publisher_name = attrs[:publisher] || feed_name
-      [ attrs[:url], { name: publisher_name, domain: URI.parse(attrs[:site]).host.to_s.delete_prefix("www."), url: attrs[:site] } ]
-    }
-  end
-
   # The German-language news catalog from https://rss.feedspot.com/german_news_rss_feeds/
   # (as of 2026-09-20) plus the public-broadcaster feeds from
   # https://www.tagesschau.de/infoservices/rssfeeds, https://www.swr.de,
@@ -279,8 +242,8 @@ class Feed < ApplicationRecord
   # https://www.ndr.de/service/.../rssndr101.html (as of 2026-09-20). Unlike
   # every other catalog here, each entry is a *different* publisher, so each
   # one carries the `site:` its articles live on — that's what
-  # GERMANNEWS_PUBLISHERS turns into per-feed attribution on the public portal
-  # (see #publisher_info).
+  # NewsPublisher.for_feed turns into the feed's publisher (its `publisher:`, or
+  # else the entry name).
   #
   # Feedspot lists 57 outlets; these are the ones that actually serve a usable
   # feed at a canonical URL. Left out, with the reason each was rejected when
@@ -358,10 +321,6 @@ class Feed < ApplicationRecord
     "NDR – Kultur"                 => { url: "https://www.ndr.de/kultur/index~rss2.xml",                             category: "arts",   site: "https://www.ndr.de", publisher: "NDR" }
   }.freeze
 
-  # Publisher metadata per germannews feed URL — the same key seed_feeds!
-  # upserts on, so a seeded feed always finds its publisher.
-  GERMANNEWS_PUBLISHERS = build_publisher_index(GERMANNEWS_FEEDS).freeze
-
   # The Australian news catalog from https://rss.feedspot.com/australian_news_rss_feeds/
   # (as of 2026-09-20). Same multi-publisher shape as GERMANNEWS_FEEDS. Of the
   # 45 listed outlets, these are the ones that (a) actually serve a working
@@ -402,8 +361,6 @@ class Feed < ApplicationRecord
     "Goulburn Post"           => { url: "https://www.goulburnpost.com.au/rss.xml",          category: "local",    site: "https://www.goulburnpost.com.au" }
   }.freeze
 
-  AUSTRALIANEWS_PUBLISHERS = build_publisher_index(AUSTRALIANEWS_FEEDS).freeze
-
   # The Israeli news catalog from https://rss.feedspot.com/israel_news_rss_feeds/
   # (as of 2026-09-20). Kept deliberately small: of the 18 listed outlets,
   # these 4 are the ones that (a) serve a working feed and (b) publish in
@@ -428,8 +385,6 @@ class Feed < ApplicationRecord
     "Israel National News"  => { url: "https://www.israelnationalnews.com/Rss.aspx",                                category: "top",      site: "https://www.israelnationalnews.com" },
     "The Jerusalem Post"    => { url: "https://www.jpost.com/rss/rssfeedsfrontpage.aspx",                           category: "top",      site: "https://www.jpost.com" }
   }.freeze
-
-  ISRAELNEWS_PUBLISHERS = build_publisher_index(ISRAELNEWS_FEEDS).freeze
 
   FRANCE24_FEEDS = {
     "World" => { url: "https://www.france24.com/en/rss", category: "world", name_fa: "جهان" },
@@ -560,26 +515,6 @@ class Feed < ApplicationRecord
   def self.seed_lefigaro_feeds!
     seed_feeds!(LEFIGARO_FEEDS, source: "lefigaro")
   end
-
-  # Every article-host domain across every multi-publisher catalog, with and
-  # without `www.` — used by ArticleImageFetcher to allow-list og:image
-  # lookups without hardcoding a per-source list that would drift from the
-  # catalogs above.
-  def self.all_catalogued_publisher_domains
-    MULTI_PUBLISHER_SOURCES.flat_map { |source| const_get("#{source.upcase}_PUBLISHERS").values }
-                            .flat_map { |publisher| [ publisher[:domain], "www.#{publisher[:domain]}" ] }
-                            .uniq
-  end
-
-  # Publisher for a germannews feed an admin added by hand, so it still gets a
-  # sensible "read the original on …" link instead of a blank domain.
-  def derived_publisher_info
-    host = URI.parse(url.to_s).host.to_s.delete_prefix("www.")
-    { name:, domain: host, url: host.present? ? "https://#{host}" : "" }
-  rescue URI::InvalidURIError
-    { name:, domain: "", url: "" }
-  end
-  private :derived_publisher_info
 
   def self.seed_feeds!(feed_definitions, source:)
     feed_definitions.each do |name, attrs|

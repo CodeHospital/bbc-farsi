@@ -77,7 +77,7 @@ class StoryAnimationMaker
   # Stories unpublished since the run was planned are left out.
   def live_stories
     by_id = Translation.where(id: @animation.translation_ids, archived: false).joins(:article).merge(Article.not_archived)
-      .includes(article: :feed).index_by(&:id)
+      .includes(article: { feed: :publisher }).index_by(&:id)
     by_id.values_at(*@animation.translation_ids).compact
   end
 

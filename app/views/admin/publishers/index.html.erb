@@ -1,0 +1,33 @@
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <h2>Publishers</h2>
+  <%= link_to "New publisher", new_admin_publisher_path, class: "btn btn-primary" %>
+</div>
+
+<p class="text-muted">
+  Who wrote the stories. The name and country become the hashtags on channel posts (the Persian name on
+  Persian posts), and the name and home page are shown as the story's source. Each feed has one publisher.
+</p>
+
+<table class="table table-sm align-middle publishers">
+  <thead>
+    <tr><th>Name</th><th>Persian name</th><th>Domain</th><th>Country</th><th class="text-end">Feeds</th><th></th></tr>
+  </thead>
+  <tbody>
+    <% @publishers.each do |publisher| %>
+      <tr id="publisher_<%= publisher.id %>">
+        <td><%= publisher.name %></td>
+        <td dir="rtl"><%= publisher.name_fa.presence || tag.span("missing", class: "text-danger small") %></td>
+        <td><%= publisher.url.present? ? link_to(publisher.domain.presence || publisher.url, publisher.url, target: "_blank", rel: "noopener") : publisher.domain %></td>
+        <td><%= publisher.country_code.present? ? "#{Country.name_for(publisher.country_code)} (#{publisher.country_code})" : "—" %></td>
+        <td class="text-end"><%= link_to publisher.feeds_count, admin_feeds_path(publisher_id: publisher.id, enabled: "all") %></td>
+        <td class="text-end text-nowrap">
+          <%= link_to "Edit", edit_admin_publisher_path(publisher), class: "btn btn-outline-secondary btn-sm" %>
+          <% if publisher.feeds_count.zero? %>
+            <%= button_to "Delete", admin_publisher_path(publisher), method: :delete, form_class: "d-inline",
+                  class: "btn btn-outline-danger btn-sm", data: { turbo_confirm: "Delete #{publisher.name}?" } %>
+          <% end %>
+        </td>
+      </tr>
+    <% end %>
+  </tbody>
+</table>

@@ -23,7 +23,7 @@ class ArticleImageFetcher
       www.heise.de heise.de www.telepolis.de telepolis.de
       www.france24.com france24.com www.lemonde.fr lemonde.fr www.lefigaro.fr lefigaro.fr
     ] +
-    Feed.all_catalogued_publisher_domains
+    NewsPublisher.catalog_domains
   ).uniq.freeze
   READ_LIMIT    = 300_000 # bytes — enough to reach <head> meta tags
   OG_IMAGE_RE   = %r{<meta[^>]+property=["']og:image["'][^>]+content=["']([^"']+)["']}i

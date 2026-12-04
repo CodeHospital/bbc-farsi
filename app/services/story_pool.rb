@@ -78,7 +78,7 @@ module StoryPool
         .map(&:last)
 
       newest_ids.each_slice(1000)
-        .flat_map { |ids| Translation.where(id: ids).includes(article: :feed).to_a }
+        .flat_map { |ids| Translation.where(id: ids).includes(article: { feed: :publisher }).to_a }
         .sort_by { |translation| translation.article.published_at || translation.created_at }
         .reverse
         .freeze

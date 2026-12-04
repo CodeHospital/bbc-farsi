@@ -1,0 +1,31 @@
+<%= form_with model: publisher, url: publisher.new_record? ? admin_publishers_path : admin_publisher_path(publisher) do |f| %>
+  <% publisher.errors.full_messages.each do |message| %>
+    <div class="alert alert-danger"><%= message %></div>
+  <% end %>
+  <div class="mb-3">
+    <%= f.label :name, class: "form-label" %>
+    <%= f.text_field :name, class: "form-control", required: true %>
+    <div class="form-text">Used on the English edition and English share buttons.</div>
+  </div>
+  <div class="mb-3">
+    <%= f.label :name_fa, "Persian name", class: "form-label" %>
+    <%= f.text_field :name_fa, class: "form-control", dir: "rtl" %>
+    <div class="form-text">Used for the hashtag on Persian posts. Falls back to the name above when blank.</div>
+  </div>
+  <div class="mb-3">
+    <%= f.label :url, "Home page", class: "form-label" %>
+    <%= f.url_field :url, class: "form-control", placeholder: "https://www.example.com" %>
+  </div>
+  <div class="mb-3">
+    <%= f.label :domain, class: "form-label" %>
+    <%= f.text_field :domain, class: "form-control", placeholder: "example.com" %>
+    <div class="form-text">Shown in "read the original on …".</div>
+  </div>
+  <div class="mb-3">
+    <%= f.label :country_code, "Country", class: "form-label" %>
+    <%= f.select :country_code, Country::NAMES.sort_by(&:last).map { |code, name| [ name, code ] }, { include_blank: "None" }, class: "form-select" %>
+    <div class="form-text">Becomes the second hashtag on posts.</div>
+  </div>
+  <%= f.submit class: "btn btn-primary" %>
+  <%= link_to "Cancel", admin_publishers_path, class: "btn btn-outline-secondary ms-2" %>
+<% end %>

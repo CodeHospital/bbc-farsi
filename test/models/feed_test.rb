@@ -154,16 +154,10 @@ class FeedTest < ActiveSupport::TestCase
     end
   end
 
-  test "every German News feed url is unique and carries publisher metadata" do
+  test "every German News feed url is unique and carries its publisher's site" do
     urls = Feed::GERMANNEWS_FEEDS.values.map { |attrs| attrs[:url] }
     assert_equal urls.uniq.size, urls.size, "duplicate URLs in GERMANNEWS_FEEDS would silently no-op in seed_feeds!"
-
-    Feed::GERMANNEWS_FEEDS.each do |name, attrs|
-      publisher = Feed::GERMANNEWS_PUBLISHERS[attrs[:url]]
-      assert_equal attrs[:publisher] || name, publisher[:name]
-      assert_equal URI.parse(attrs[:site]).host.delete_prefix("www."), publisher[:domain]
-      assert publisher[:url].start_with?("https://"), "#{name} publisher url must be absolute"
-    end
+    Feed::GERMANNEWS_FEEDS.each { |name, attrs| assert attrs[:site].start_with?("https://"), "#{name} site must be absolute" }
   end
 
   test "a public broadcaster with several sections attributes them all to itself" do
@@ -171,9 +165,8 @@ class FeedTest < ActiveSupport::TestCase
     inland = Feed.find_by(url: Feed::GERMANNEWS_FEEDS["tagesschau – Inland"][:url])
     ausland = Feed.find_by(url: Feed::GERMANNEWS_FEEDS["tagesschau – Ausland"][:url])
 
-    assert_equal "tagesschau", inland.publisher_info[:name]
-    assert_equal "tagesschau", ausland.publisher_info[:name]
-    assert_equal inland.publisher_info, ausland.publisher_info
+    assert_equal "tagesschau", inland.publisher.name
+    assert_equal inland.publisher, ausland.publisher
   end
 
   test "seed_australianews_feeds! creates the Australian News catalog idempotently" do
@@ -189,11 +182,7 @@ class FeedTest < ActiveSupport::TestCase
     urls = Feed::AUSTRALIANEWS_FEEDS.values.map { |attrs| attrs[:url] }
     assert_equal urls.uniq.size, urls.size, "duplicate URLs in AUSTRALIANEWS_FEEDS would silently no-op in seed_feeds!"
 
-    Feed::AUSTRALIANEWS_FEEDS.each do |name, attrs|
-      publisher = Feed::AUSTRALIANEWS_PUBLISHERS[attrs[:url]]
-      assert_equal name, publisher[:name]
-      assert publisher[:url].start_with?("https://"), "#{name} publisher url must be absolute"
-    end
+    Feed::AUSTRALIANEWS_FEEDS.each { |name, attrs| assert attrs[:site].start_with?("https://"), "#{name} site must be absolute" }
   end
 
   test "seed_israelnews_feeds! creates the Israel News catalog idempotently" do
@@ -208,29 +197,22 @@ class FeedTest < ActiveSupport::TestCase
   test "every Israel News feed url is unique and carries publisher metadata" do
     urls = Feed::ISRAELNEWS_FEEDS.values.map { |attrs| attrs[:url] }
     assert_equal urls.uniq.size, urls.size, "duplicate URLs in ISRAELNEWS_FEEDS would silently no-op in seed_feeds!"
-
-    Feed::ISRAELNEWS_FEEDS.each do |name, attrs|
-      publisher = Feed::ISRAELNEWS_PUBLISHERS[attrs[:url]]
-      assert_equal name, publisher[:name]
-    end
   end
 
-  test "publisher_info names the actual publisher for a catalogued German News feed" do
-    Feed.seed_germannews_feeds!
-    feed = Feed.find_by(url: Feed::GERMANNEWS_FEEDS["ZEIT ONLINE"][:url])
+  test "a saved feed always has a publisher, from the catalog or its address" do
+    zeit = create_feed(source: "germannews", name: "ZEIT ONLINE", url: Feed::GERMANNEWS_FEEDS["ZEIT ONLINE"][:url])
+    assert_equal [ "ZEIT ONLINE", "zeit.de", "https://www.zeit.de", "DE" ],
+                 zeit.publisher.then { |publisher| [ publisher.name, publisher.domain, publisher.url, publisher.country_code ] }
+    assert zeit.publisher.persisted?
 
-    assert_equal({ name: "ZEIT ONLINE", domain: "zeit.de", url: "https://www.zeit.de" }, feed.publisher_info)
+    bbc = create_feed(source: "bbc")
+    assert_equal "BBC News", bbc.publisher_name
+    assert_equal bbc.publisher, create_feed(source: "bbc").publisher, "one publisher for all BBC feeds"
   end
 
-  test "publisher_info falls back to the feed host for an admin-added German News feed" do
-    feed = build_feed(source: "germannews", name: "Neues Blatt", url: "https://www.beispiel.de/rss.xml")
-
-    assert_equal({ name: "Neues Blatt", domain: "beispiel.de", url: "https://beispiel.de" }, feed.publisher_info)
-  end
-
-  test "publisher_info is nil for single-publisher sources so SOURCE_INFO answers instead" do
-    assert_nil build_feed(source: "bbc").publisher_info
-    assert_nil build_feed(source: "heise", url: "https://www.heise.de/rss/heise-atom.xml").publisher_info
+  test "an admin's choice of publisher is kept" do
+    other = NewsPublisher.create!(name: "Other")
+    assert_equal other, create_feed(source: "bbc", publisher: other).reload.publisher
   end
 
   test "every NYT feed url is unique and points at an allowed host" do

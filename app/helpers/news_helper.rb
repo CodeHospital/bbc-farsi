@@ -47,20 +47,6 @@ module NewsHelper
     "local"      => "Local"
   }.freeze
 
-  # Publisher metadata per Feed#source, used for the "read original" link and
-  # article structured data so both stay correct for non-BBC feeds (e.g. NYT).
-  # Only single-publisher sources belong here; a feed from a source that mixes
-  # publishers answers for itself via Feed#publisher_info (see #publisher_info).
-  SOURCE_INFO = {
-    "bbc"       => { name: "BBC News", domain: "bbc.com", url: "https://www.bbc.com/news" },
-    "nyt"       => { name: "The New York Times", domain: "nytimes.com", url: "https://www.nytimes.com" },
-    "adhocnews" => { name: "Ad Hoc News", domain: "ad-hoc-news.de", url: "https://www.ad-hoc-news.de" },
-    "heise"     => { name: "heise online", domain: "heise.de", url: "https://www.heise.de" },
-    "france24"  => { name: "France 24", domain: "france24.com", url: "https://www.france24.com" },
-    "lemonde"   => { name: "Le Monde", domain: "lemonde.fr", url: "https://www.lemonde.fr" },
-    "lefigaro"  => { name: "Le Figaro", domain: "lefigaro.fr", url: "https://www.lefigaro.fr" }
-  }.freeze
-
   # Per-category accent colors — the signature tagDiv "Newspaper" look, where
   # each section/label is colour-coded. Falls back to the global red accent.
   CATEGORY_COLORS = {
@@ -321,23 +307,16 @@ module NewsHelper
     CATEGORY_NAMES_FA[category.to_s] || category.to_s
   end
 
-  # Publisher name/domain/url for a feed. A feed from a multi-publisher source
-  # (German News) names its own publisher; everything else is identified by its
-  # `source`, falling back to the raw source code for a newly added one.
-  def publisher_info(feed)
-    feed&.publisher_info || SOURCE_INFO[feed&.source] ||
-      { name: feed&.source.to_s, domain: "", url: "" }
-  end
-
-  def source_name(feed)   = publisher_info(feed)[:name]
+  # The feed's publisher (see NewsPublisher): its name, domain and home page.
+  def source_name(feed)   = feed&.publisher&.name.to_s
 
   # The feed's name as shown in stories: the Persian name on the Persian
   # edition when one is set, otherwise the feed's own name.
   def feed_display_name(feed)
     (english_edition? ? nil : feed.name_fa.presence) || feed.name
   end
-  def source_domain(feed) = publisher_info(feed)[:domain]
-  def source_url(feed)    = publisher_info(feed)[:url]
+  def source_domain(feed) = feed&.publisher&.domain.to_s
+  def source_url(feed)    = feed&.publisher&.url.to_s
 
   # "Read the original on <domain>" link text, localized and feed-aware.
   def read_source_label(feed) = format(news_ui(:read_source), domain: source_domain(feed))
