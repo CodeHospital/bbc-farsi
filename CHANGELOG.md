@@ -99,6 +99,19 @@ All notable changes to this project will be documented in this file.
 - Docker health check timeout raised from 5 to 10 seconds, so a short slowdown is less likely to take the site offline.
 - Tests: 5 new. No migration.
 
+## 2026-12-06 — Story zip picture is the download link
+
+- User prompt: "the image itself should be clickable, we don't need a separate download button".
+- In the daily story pictures section, clicking the card's picture downloads the zip; the separate button is gone. The picture count shows as small text under the title, and the link has an accessible label with the title and count.
+- Tests: 1 updated. No migration.
+
+## 2026-12-06 — Persian names under "تصویرهای خبرهای روز"
+
+- User prompt: "under تصویرهای خبرهای روز only use the farsi names".
+- The zip cards now read "<Persian publisher name> · <Persian feed name>" (e.g. "بی‌بی‌سی · جهان") instead of the English publisher and feed. A name with no Persian form falls back to English.
+- Zips already made keep their stored name in the database, but the front page shows the feed's current Persian name for them, so nothing needs regenerating. New zips store the Persian name (it also appears in the Telegram caption).
+- Tests: 2 new. No migration.
+
 ## 2026-11-29 — Pending edits: latest first
 
 - User prompt: "pending edits should be sorted by latest edit first".

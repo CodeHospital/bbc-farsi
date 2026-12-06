@@ -36,7 +36,16 @@ class StoryAnimation < ApplicationRecord
           .order("story_animation_runs.ends_at DESC").pick(:story_animation_run_id)
         without_withdrawn(with_file.where(published: true, story_animation_run_id: newest_run_id).order(:position, :part).select(&:zip?)).map(&:id)
       end
-      where(id: ids).order(:position, :part).to_a
+      animations = where(id: ids).order(:position, :part).to_a
+      assign_current_feeds(animations)
+      animations
+    end
+
+    # Hands each feed bubble its feed (one query), so the page shows the feed's
+    # current Persian name even for zips planned under an older English name.
+    def assign_current_feeds(animations)
+      feeds_by_bubble_key = Feed.includes(:publisher).where(id: animations.map(&:bubble_key).grep(/\A\d+\z/)).index_by { |feed| feed.id.to_s }
+      animations.each { |animation| animation.feed = feeds_by_bubble_key[animation.bubble_key] }
     end
 
     # Drops zips showing a story that has been unpublished since.
@@ -74,7 +83,12 @@ class StoryAnimation < ApplicationRecord
   def old_video_path = self.class.directory.join("#{file_key}.mp4")
   def poster_path = self.class.directory.join("#{file_key}.jpg")
 
-  def title = total_parts > 1 ? "#{name} (#{part}/#{total_parts})" : name
+  # Set by `front_page`; without it the name stored when the run was planned shows.
+  attr_writer :feed
+
+  def display_name = @feed ? DailyStories.bubble_name(@feed) : name
+
+  def title = total_parts > 1 ? "#{display_name} (#{part}/#{total_parts})" : display_name
 
   # Name for a saved file, e.g. khabarestan-2026-12-02-3.zip.
   def download_name

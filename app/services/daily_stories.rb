@@ -32,5 +32,6 @@ module DailyStories
 
   def published_at(story) = story.article.published_at || story.created_at
 
-  def bubble_name(feed) = "#{ApplicationController.helpers.source_name(feed)} · #{feed.name_fa.presence || feed.name}"
+  # Persian publisher and feed names; a name with no Persian form stays English.
+  def bubble_name(feed) = "#{feed.publisher.name_in('fa')} · #{feed.name_fa.presence || feed.name}"
 end

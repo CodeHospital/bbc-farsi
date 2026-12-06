@@ -20,10 +20,29 @@ class StoryAnimationsControllerTest < ActionDispatch::IntegrationTest
   test "the Persian front page offers the zips, other pages don't" do
     get root_path
     assert_select ".story-zips a[href=?][download=?]", zip_url, "khabarestan-#{Date.yesterday.iso8601}-1.zip", 1
+    assert_select ".story-zips a[download] img", 1, "the picture is the download link"
+    assert_select ".story-zips .btn", 0
+    assert_select ".story-zips li small", text: "۱ تصویر"
     get en_root_path
     assert_select ".story-zips", 0
     get category_path(category: "technology")
     assert_select ".story-zips", 0
+  end
+
+  test "a feed's zip is titled with the Persian publisher and feed names only" do
+    feed = create_feed(name: "World", name_fa: "جهان")
+    feed.publisher.update!(name: "Example News", name_fa: "اخبار نمونه")
+    story = create_translation(rewrite: create_rewrite(article: create_article(feed:, attrs: { published_at: Time.current })))
+    # Stored name is the old English form; the page must still show Persian.
+    @animation.story_animation_run.story_animations.create!(
+      bubble_key: feed.id.to_s, name: "Example News · World", position: 1, status: "done",
+      translation_ids: [ story.id ], file_key: "2-abc", story_count: 1
+    ).tap { |animation| File.write(animation.zip_path, "zip") }
+
+    get root_path
+
+    assert_select ".story-zips li > span", text: "اخبار نمونه · جهان"
+    assert_select ".story-zips li > span", text: /Example|World/, count: 0
   end
 
   test "an old video row is not offered" do

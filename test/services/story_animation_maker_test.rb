@@ -1,6 +1,16 @@
 require "test_helper"
 
 class StoryAnimationMakerTest < ActiveSupport::TestCase
+  test "bubble names use the Persian publisher and feed names, falling back to English" do
+    persian_feed = create_feed(name: "World", name_fa: "جهان")
+    persian_feed.publisher.update!(name: "Example News", name_fa: "اخبار نمونه")
+    english_only_feed = create_feed(name: "Science")
+    english_only_feed.publisher.update!(name_fa: nil)
+
+    assert_equal "اخبار نمونه · جهان", DailyStories.bubble_name(persian_feed)
+    assert_equal "#{english_only_feed.publisher.name} · Science", DailyStories.bubble_name(english_only_feed)
+  end
+
   SEND_URL = "https://api.telegram.org/botadmin-bot-token/sendDocument".freeze
   # 00:30 on 3 December in Tehran (UTC+3:30).
   AFTER_MIDNIGHT = Time.utc(2026, 12, 2, 21, 0)

@@ -1,17 +1,18 @@
 <%# Yesterday's story pictures, one zip per bubble (StoryAnimation). Persian
     only, as the pictures are. Each card shows the first picture; the zip is
-    only downloaded when a visitor presses the button. %>
+    only downloaded when a visitor clicks the picture. %>
 <section class="story-zips mb-5" aria-label="<%= news_ui(:story_zips) %>">
   <h2 class="block-title" style="--cat: #dd3333"><span><%= news_ui(:story_zips) %></span></h2>
   <ul>
     <% animations.each do |animation| %>
       <li>
-        <img src="<%= story_zip_poster_path(id: animation.id, key: animation.file_key) %>" alt="" loading="lazy" width="180" height="320">
-        <span dir="auto"><%= animation.title %></span>
         <a href="<%= story_zip_path(id: animation.id, key: animation.file_key) %>" download="<%= animation.download_name %>"
-           rel="nofollow" class="btn btn-sm btn-outline-danger" data-view-url="<%= story_zip_view_path(id: animation.id) %>">
-          <%= format(news_ui(:story_zip_download), count: to_persian_digits(animation.story_count)) %>
+           rel="nofollow" data-view-url="<%= story_zip_view_path(id: animation.id) %>"
+           aria-label="<%= animation.title %> — <%= format(news_ui(:story_zip_download), count: to_persian_digits(animation.story_count)) %>">
+          <img src="<%= story_zip_poster_path(id: animation.id, key: animation.file_key) %>" alt="" loading="lazy" width="180" height="320">
         </a>
+        <span dir="auto"><%= animation.title %></span>
+        <small class="text-muted"><%= format(news_ui(:story_zip_count), count: to_persian_digits(animation.story_count)) %></small>
       </li>
     <% end %>
   </ul>
@@ -20,6 +21,10 @@
   .story-zips ul { display: flex; gap: 12px; overflow-x: auto; list-style: none; margin: 0; padding: 0 0 8px; }
   .story-zips li { flex: 0 0 180px; }
   .story-zips img { display: block; width: 180px; height: 320px; object-fit: cover; background: #111; border-radius: 10px; }
+  .story-zips li > a { display: block; }
+  .story-zips img { transition: opacity .15s; }
+  .story-zips li > a:hover img { opacity: .85; }
+  .story-zips li > small { display: block; }
   .story-zips li > span { display: block; margin: 6px 0; font-size: .85rem; line-height: 1.5; }
 </style>
 <script>
