@@ -12,7 +12,6 @@
           <img src="<%= story_zip_poster_path(id: animation.id, key: animation.file_key) %>" alt="" loading="lazy" width="180" height="320">
         </a>
         <span dir="auto"><%= animation.title %></span>
-        <small class="text-muted"><%= format(news_ui(:story_zip_count), count: to_persian_digits(animation.story_count)) %></small>
       </li>
     <% end %>
   </ul>
