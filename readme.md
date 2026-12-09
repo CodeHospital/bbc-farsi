@@ -291,6 +291,10 @@ whose bot API answers `<API base URL>/bot<token>/sendMessage` with
 | Bale (bale.ai) | `https://tapi.bale.ai` | Plain text — Bale has no `parse_mode` |
 | Other Telegram-compatible API | **required**: its API base URL (without `/bot<token>`) | You choose: plain, or HTML if it supports `parse_mode: "HTML"` |
 
+Bold text the LLM writes in Markdown (`**مالیات:**`, `# heading` lines) is
+converted by `PostMarkup`: HTML channels get `<b>`, Bale and WhatsApp get
+their own `*bold*`, and Instagram/TikTok get the text without the markers.
+
 "Other" also needs a **Provider name**, which is how its channels are labelled
 in the admin and the Telegram admin bot. Create the bot on that messenger and
 add it as an admin of the channel. Every provider shares the same queue,

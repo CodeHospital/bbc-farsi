@@ -161,4 +161,20 @@ end
     BotApiPoster.new.post(translation: @translation, channel:)
     sent_payload
   end
+
+  test "html: the LLM's **bold** Markdown is sent as HTML bold" do
+    @translation.translated_body = "**مالیات:** افزایش"
+    sent_text = capture_payload(CUSTOM_SEND_URL, @custom_channel)["text"]
+
+    assert_includes sent_text, "<b>مالیات:</b> افزایش"
+    assert_not_includes sent_text, "**"
+  end
+
+  test "Bale: the LLM's **bold** Markdown is sent as Bale's *bold*" do
+    @translation.translated_body = "**مالیات:** افزایش"
+    sent_text = capture_payload(BALE_SEND_URL, @bale_channel)["text"]
+
+    assert_includes sent_text, "*مالیات:* افزایش"
+    assert_not_includes sent_text, "**"
+  end
 end

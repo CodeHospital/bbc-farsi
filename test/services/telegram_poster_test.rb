@@ -213,4 +213,21 @@ end
 
     sent[:text]
   end
+
+  test "the LLM's **bold** Markdown is sent as HTML bold" do
+    @translation.translated_body = "**مالیات:** افزایش <۵٪>"
+    sent = nil
+    fake_api = Object.new
+    fake_api.define_singleton_method(:send_message) { |opts| sent = opts }
+    fake_bot = Object.new
+    fake_bot.define_singleton_method(:api) { fake_api }
+
+    ::Telegram::Bot::Client.stub(:new, fake_bot) do
+      TelegramPoster.new.post(translation: @translation, channel: @channel)
+    end
+
+    assert_equal "HTML", sent[:parse_mode]
+    assert_includes sent[:text], "<b>مالیات:</b> افزایش &lt;۵٪&gt;"
+    assert_not_includes sent[:text], "**"
+  end
 end

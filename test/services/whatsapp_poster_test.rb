@@ -79,4 +79,12 @@ class WhatsappPosterTest < ActiveSupport::TestCase
     WhatsappPoster.new.post(translation: @translation, channel: @channel)
     sent_payloads
   end
+
+  test "the LLM's **bold** Markdown is sent as WhatsApp's *bold*" do
+    @translation.translated_body = "**مالیات:** افزایش"
+    body = capture_payloads.first["text"]["body"]
+
+    assert_includes body, "*مالیات:* افزایش"
+    assert_not_includes body, "**"
+  end
 end

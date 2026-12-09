@@ -52,12 +52,13 @@ class TelegramPoster
   # `limit` shortens the body so the whole message fits that many characters.
   def build_message(channel, translation, limit: nil)
     article = translation.article
-    header  = "📢 <b>#{escape(translation.translated_title)}</b>#{escape(hashtag_suffix(article))}\n\n"
+    header  = "📢 <b>#{escape(PostMarkup.plain(translation.translated_title))}</b>#{escape(hashtag_suffix(article))}\n\n"
     footer  = "\n\n\n#{escape(PostLinks.for(translation))}#{escape(channel.footer_block)}"
     body    = translation.translated_body.to_s
-    body    = CaptionFit.body(body, limit - header.length - footer.length) { |text| escape(text).length } if limit
+    body    = CaptionFit.body(body, limit - header.length - footer.length) { |text| PostMarkup.html(text).length } if limit
 
-    "#{header}#{escape(body)}#{footer}"
+    # The LLM's Markdown (**bold**, # headings) becomes <b> — see PostMarkup.
+    "#{header}#{PostMarkup.html(body)}#{footer}"
   end
 
   # " #Publisher #Country" after the title, outside the <b> so they stay tappable.

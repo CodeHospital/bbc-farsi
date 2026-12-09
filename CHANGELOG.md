@@ -2,6 +2,16 @@
 
 All notable changes to this project will be documented in this file.
 
+## 2026-12-09 — Channel posts: the LLM's **bold** is shown as bold
+
+- User prompt: "posts should be posted in channels as html when possible — **مالیات:** is not shown as bold right now".
+- New `PostMarkup` turns the Markdown LLMs write into translations (`**bold**`, `__bold__`, `# heading` lines) into each channel's own markup instead of showing the asterisks:
+  - Telegram and HTML-format custom channels: `<b>…</b>` (HTML parse mode, as before; the rest of the text is still escaped).
+  - Bale, plain-format custom channels and WhatsApp: `*…*`, which they render as bold.
+  - Instagram, TikTok and story-zip captions: the markers are removed.
+- Unpaired markers (e.g. after a long body is cut to fit a photo caption) are dropped. Caption length is measured on the converted text.
+- No migrations. 11 new tests; full suite green.
+
 ## 2026-12-09 — Settings page: refresh llmondemand models on demand
 
 - User prompt: "admin should have a settings page where admin can refresh the models from llmondemand so we don't fetch regularly".
