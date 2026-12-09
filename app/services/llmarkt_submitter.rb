@@ -137,7 +137,7 @@ class LlmarktSubmitter
   # task as a new job when this returns false.
   def self.retry_task(task)
     return false unless Llmarkt.enabled?
-    return false if task.external_job_id.blank?
+    return false if task.external_job_id.blank? || task.external_job_id == Task::CANCELLED_JOB_ID
 
     LlmarktClient.retry_job(task.external_job_id)
     true

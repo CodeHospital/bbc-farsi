@@ -176,6 +176,65 @@ class Task < ApplicationRecord
     count
   end
 
+  # ── Admin bulk changes (Task Queue "Bulk change", see Admin::TasksController) ──
+  #
+  # Both work on a scope (the queue's current filters) and never touch a
+  # completed task: its result is already written. Neither calls llmondemand:
+  # tasks put back to `pending` are submitted by the LlmTaskRecovery poller
+  # (or Housekeeping → "Resubmit pending tasks now").
+
+  BULK_STATUSES       = %w[pending failed].freeze
+  BULK_CANCEL_MESSAGE = "Cancelled by admin (bulk change)".freeze
+  # external_job_id of a task cancelled while its job was running: any late
+  # webhook for that job then no longer matches and is ignored (see
+  # LlmarktSubmitter.stale_job?), and a retry starts a new job.
+  CANCELLED_JOB_ID    = "cancelled".freeze
+
+  # Run every unfinished task in `scope` on `new_model` (every request, not
+  # just the task's first). A task whose job is running is started over on the
+  # new model; a failed one starts a new job on its next retry. Returns the
+  # number of tasks changed.
+  def self.bulk_change_model!(scope, new_model)
+    new_model = new_model.to_s.strip
+    raise ArgumentError, "model can't be blank" if new_model.blank?
+
+    scope.where.not(status: "completed").find_each.count do |task|
+      task.change_model!(new_model)
+      true
+    end
+  end
+
+  # "pending": put failed or running tasks back in the queue (a running job is
+  # abandoned). "failed": cancel pending or running tasks. Returns the number
+  # of tasks changed.
+  def self.bulk_change_status!(scope, new_status)
+    case new_status.to_s
+    when "pending"
+      scope.where(status: %w[failed claimed]).find_each.count do |task|
+        task.requeue!
+        true
+      end
+    when "failed"
+      scope.where(status: %w[pending claimed]).find_each.count do |task|
+        task.fail!(BULK_CANCEL_MESSAGE)
+        task.update_columns(external_job_id: CANCELLED_JOB_ID) if task.external_job_id.present?
+        true
+      end
+    else
+      raise ArgumentError, "status must be one of #{BULK_STATUSES.join(', ')}"
+    end
+  end
+
+  def change_model!(new_model)
+    transaction do
+      updated_requests = Array(requests).map { |request| request.to_h.stringify_keys.merge("model" => new_model) }
+      job_id = status == "failed" ? nil : external_job_id
+      update!(model: new_model, requests: updated_requests, external_job_id: job_id)
+      sync_target_llm_model
+    end
+    requeue! if status == "claimed"
+  end
+
   def mark_claimed!
     update!(status: "claimed", claimed_at: Time.current, attempts: attempts + 1, error_message: nil)
     return if READ_ONLY_TARGET_KINDS.include?(kind) # don't touch the (read-only) target

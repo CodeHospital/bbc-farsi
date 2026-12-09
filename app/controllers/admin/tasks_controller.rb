@@ -2,6 +2,7 @@ class Admin::TasksController < Admin::BaseController
   include Pagy::Method
 
   before_action :set_task, only: %i[show retry cancel prioritize]
+  before_action :require_admin!, only: :bulk_update
 
   SORT_COLUMNS = {
     "priority" => "tasks.priority",
@@ -31,6 +32,8 @@ class Admin::TasksController < Admin::BaseController
     @model_counts_in_filters = cross_filtered_counts(:model)
 
     @pagy, @tasks = pagy(tasks)
+    @matching_task_count = @pagy.count
+    @bulk_model_names    = LlmModel.order(offered: :desc, name: :asc).pluck(:name) | @model_counts.keys.compact
   end
 
   def show; end
@@ -85,7 +88,48 @@ class Admin::TasksController < Admin::BaseController
     redirect_back fallback_location: admin_tasks_path, notice:
   end
 
+  # Change the model and/or status of every task matching the queue's current
+  # filters (status / kind / model / search), not just the ones on this page.
+  # Completed tasks are never changed (see Task.bulk_change_model! and
+  # Task.bulk_change_status!). At least one filter must be set, so a stray
+  # click can't rewrite the whole queue.
+  def bulk_update
+    return_path = admin_tasks_path(bulk_filter_params)
+    if active_filters.empty? && params[:q].blank?
+      return redirect_to(return_path, alert: "Filter the queue by status, kind, model or search first.")
+    end
+
+    new_model  = params[:new_model].to_s.strip
+    new_status = params[:new_status].to_s
+    if new_model.blank? && new_status.blank?
+      return redirect_to(return_path, alert: "Pick a new model or a new status.")
+    end
+    if new_status.present? && Task::BULK_STATUSES.exclude?(new_status)
+      return redirect_to(return_path, alert: "A bulk change can only set status to #{Task::BULK_STATUSES.to_sentence(two_words_connector: ' or ', last_word_connector: ' or ')}.")
+    end
+
+    matching_tasks = filtered_tasks
+    matching_tasks = filter_by_article_text(matching_tasks, params[:q]) if params[:q].present?
+    matching_task_ids = matching_tasks.pluck(:id)
+
+    results = []
+    if new_model.present?
+      changed_count = Task.bulk_change_model!(Task.where(id: matching_task_ids), new_model)
+      results << "model set to #{new_model} on #{changed_count} task(s)"
+    end
+    if new_status.present?
+      changed_count = Task.bulk_change_status!(Task.where(id: matching_task_ids), new_status)
+      results << "#{changed_count} task(s) #{new_status == 'pending' ? 'put back in the queue' : 'cancelled'}"
+    end
+
+    notice = "#{results.join('; ').upcase_first}. Completed tasks are never changed."
+    notice += " Pending tasks are submitted to llmondemand within 5 minutes (or Housekeeping → Resubmit pending tasks now)." if new_model.present? || new_status == "pending"
+    redirect_to return_path, notice:
+  end
+
   private
+
+  def bulk_filter_params = params.permit(*FILTER_COLUMNS, :q, :sort, :dir).to_h.compact_blank
 
   def set_task = @task = Task.includes(:target).find(params[:id])
 

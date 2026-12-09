@@ -40,6 +40,50 @@
   </div>
 <% end %>
 
+<% if current_user.admin? %>
+  <% bulk_filters = params.permit(:status, :kind, :model, :q).to_h.compact_blank %>
+  <%= form_with url: bulk_update_admin_tasks_path, method: :patch, id: "bulk_change_form",
+        class: "card card-body py-2 mb-3",
+        data: { turbo_confirm: "Change all #{@matching_task_count} task(s) matching the current filters? Completed tasks are skipped." } do %>
+    <% params.permit(:status, :kind, :model, :q, :sort, :dir).to_h.compact_blank.each do |param_name, param_value| %>
+      <%= hidden_field_tag param_name, param_value, id: nil %>
+    <% end %>
+    <div class="d-flex flex-wrap align-items-center gap-2">
+      <span class="text-muted small">
+        Bulk change all <strong><%= @matching_task_count %></strong> task(s) matching the filters
+        (completed ones are skipped):
+      </span>
+      <% if bulk_filters.empty? %>
+        <span class="text-muted small fst-italic">pick a status, kind or model filter, or search, first.</span>
+      <% else %>
+        <div class="input-group input-group-sm" style="width:auto">
+          <span class="input-group-text">Model</span>
+          <%= text_field_tag :new_model, nil, list: "bulk_model_names", placeholder: "keep",
+                class: "form-control form-control-sm", style: "min-width:200px", autocomplete: "off" %>
+          <datalist id="bulk_model_names">
+            <% @bulk_model_names.each do |model_name| %>
+              <option value="<%= model_name %>"></option>
+            <% end %>
+          </datalist>
+        </div>
+        <div class="input-group input-group-sm" style="width:auto">
+          <span class="input-group-text">Status</span>
+          <%= select_tag :new_status,
+                options_for_select([ [ "keep", "" ], [ "pending — run again", "pending" ], [ "failed — cancel", "failed" ] ]),
+                class: "form-select form-select-sm" %>
+        </div>
+        <button type="submit" class="btn btn-sm btn-outline-danger">
+          <i class="bi bi-pencil-square"></i> Apply to <%= @matching_task_count %>
+        </button>
+      <% end %>
+    </div>
+    <div class="form-text">
+      New model: running tasks start over on it, failed ones use it on their next retry.
+      Pending: failed and running tasks go back in the queue. Failed: pending and running tasks are cancelled.
+    </div>
+  <% end %>
+<% end %>
+
 <table class="table table-hover table-sm align-middle">
   <thead>
     <tr>

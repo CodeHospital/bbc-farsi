@@ -138,6 +138,7 @@ Rails.application.routes.draw do
         end
         collection do
           patch :bulk_prioritize
+          patch :bulk_update
         end
       end
 

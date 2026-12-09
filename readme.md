@@ -183,8 +183,19 @@ credential is no longer read.
 The admin "debug curl" panels show the llmondemand `POST /jobs` request for a
 rewrite/translation, with the key left as `$LLMARKT_API_KEY`.
 
-Browse the queue at **`/admin/tasks`** — filter by status/kind, inspect a task's
-requests/responses, and retry failed tasks.
+Browse the queue at **`/admin/tasks`** — filter by status/kind/model, inspect a
+task's requests/responses, and retry failed tasks. Admins also get **Bulk
+change**, which applies to every task matching the current filters (at least
+one filter or a search is required; completed tasks are never changed):
+
+- **Model** — every request of each unfinished task runs on the new model. A
+  running task starts over on it; a failed one uses it on its next retry.
+- **Status → pending** puts failed and running tasks back in the queue.
+  **Status → failed** cancels pending and running tasks; a cancelled job's late
+  webhook is ignored.
+
+Nothing is sent to llmondemand right away: the recovery poller submits pending
+tasks within 5 minutes (or Housekeeping → **Resubmit pending tasks now**).
 
 ### Feed sources
 
@@ -543,7 +554,7 @@ translations: word diffs of each manual change plus edit-approval proposals
 | `/admin/telegram_posts` | Channel posts: **Scheduled** tab (each channel's queue in delivery order with estimated send windows) and **History** tab (posted/failed posts, filter by status/channel); click a post for details |
 | `/admin/settings` | Settings: refresh and view the llmondemand model list *(admin-only)* |
 | `/admin/prompts` | Edit prompt wording (editors too, versioned) and pick each prompt's llmondemand model *(model: admin-only)* |
-| `/admin/tasks` | Task queue — status/kind/model filters, request/response inspector, retry |
+| `/admin/tasks` | Task queue — status/kind/model filters, request/response inspector, retry, bulk model/status change *(bulk change admin-only)* |
 | `/admin/pending_edits` | Review queue for edits by editors flagged "Edits need approval" — diff, approve, reject (restricted editors see their own as **My Edits**) |
 | `/admin/skip_phrases` | Phrases (matched against entry title or URL, case-insensitive) that make feed ingestion skip an entry *(admin-only)* |
 | `/admin/users` | Manage admin/editor accounts *(admin-only)* |

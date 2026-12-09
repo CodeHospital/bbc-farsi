@@ -2,6 +2,16 @@
 
 All notable changes to this project will be documented in this file.
 
+## 2026-12-09 — Task Queue: bulk change model or status
+
+- User prompt: "admin should be able to change the model or status for all tasks of certain status or kind or model".
+- New admin-only **Bulk change** panel on `/admin/tasks`. It applies to every task matching the current status, kind and model filters and the search box (not only the visible page). It needs at least one filter or a search, shows how many tasks match, and asks for confirmation. Completed tasks are never changed.
+  - **Model** (a text box that suggests the saved llmondemand models and the models already in the queue): every request of each task gets the new model, and so does the rewrite or translation it produces. Running tasks start over on the new model; failed ones get a new job on the new model when retried.
+  - **Status → pending** puts failed and running tasks back in the queue. **Status → failed** cancels pending and running tasks with "Cancelled by admin (bulk change)". A cancelled running job's late webhook is ignored, and a retry starts a new job.
+  - Pending tasks are submitted by the recovery poller within 5 minutes (or Housekeeping → Resubmit pending tasks now), so a large change doesn't wait on llmondemand.
+- `Task.bulk_change_model!`, `Task.bulk_change_status!`, `Task#change_model!`, route `PATCH /admin/tasks/bulk_update`.
+- No migrations. 8 new tests; full suite green.
+
 ## 2026-12-09 — Channel posts: the LLM's **bold** is shown as bold
 
 - User prompt: "posts should be posted in channels as html when possible — **مالیات:** is not shown as bold right now".

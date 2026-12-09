@@ -192,6 +192,126 @@ class Admin::TasksControllerTest < ActionDispatch::IntegrationTest
                   admin_tasks_path(kind: "rewrite", status: "failed", page: 2)
   end
 
+  test "bulk_update sets a new model on every unfinished task matching the filters, on every request" do
+    failed_task = create_task(kind: "rewrite", status: "failed")
+    failed_task.update_columns(external_job_id: "job-old",
+                               requests: [ { "key" => "body", "model" => "qwen3:14b" }, { "key" => "title" } ])
+    pending_task   = create_task(kind: "rewrite", status: "pending")
+    completed_task = create_task(kind: "rewrite", status: "completed")
+    other_kind_task = create_task(kind: "translate", status: "failed")
+
+    patch bulk_update_admin_tasks_path, params: { kind: "rewrite", new_model: "llama3:70b" }
+
+    assert_redirected_to admin_tasks_path(kind: "rewrite")
+    assert_match "Model set to llama3:70b on 2 task(s)", flash[:notice]
+    failed_task.reload
+    assert_equal "llama3:70b", failed_task.model
+    assert_equal %w[llama3:70b llama3:70b], failed_task.requests.map { |request| request["model"] }
+    assert_nil failed_task.external_job_id, "a retry must start a new job on the new model"
+    assert_equal "llama3:70b", failed_task.target.reload.llm_model
+    assert_equal "llama3:70b", pending_task.reload.model
+    assert_equal "qwen3:14b", completed_task.reload.model
+    assert_equal "qwen3:14b", other_kind_task.reload.model
+  end
+
+  test "bulk_update with a new model starts a running task over on it" do
+    running_task = create_task(kind: "rewrite", status: "claimed")
+    running_task.update_columns(external_job_id: "job-running")
+
+    patch bulk_update_admin_tasks_path, params: { status: "claimed", new_model: "llama3:70b" }
+
+    running_task.reload
+    assert_equal "pending", running_task.status
+    assert_equal "llama3:70b", running_task.model
+    assert_nil running_task.external_job_id
+  end
+
+  test "bulk_update to pending puts failed and running tasks back in the queue" do
+    failed_task    = create_task(kind: "rewrite", status: "failed")
+    running_task   = create_task(kind: "rewrite", status: "claimed")
+    completed_task = create_task(kind: "rewrite", status: "completed")
+
+    patch bulk_update_admin_tasks_path, params: { kind: "rewrite", new_status: "pending" }
+
+    assert_match "2 task(s) put back in the queue", flash[:notice]
+    assert_equal "pending", failed_task.reload.status
+    assert_equal "pending", running_task.reload.status
+    assert_equal "completed", completed_task.reload.status
+  end
+
+  test "bulk_update to failed cancels pending and running tasks and ignores the running job's late webhook" do
+    pending_task = create_task(kind: "translate", status: "pending")
+    running_task = create_task(kind: "translate", status: "claimed")
+    running_task.update_columns(external_job_id: "job-running")
+    untouched_task = create_task(kind: "rewrite", status: "pending")
+
+    patch bulk_update_admin_tasks_path, params: { model: "qwen3:14b", kind: "translate", new_status: "failed" }
+
+    assert_match "2 task(s) cancelled", flash[:notice]
+    assert_equal "failed", pending_task.reload.status
+    assert_equal Task::BULK_CANCEL_MESSAGE, pending_task.error_message
+    assert_equal "error", pending_task.target.reload.status
+    running_task.reload
+    assert_equal "failed", running_task.status
+    assert_equal :stale, LlmarktSubmitter.handle_callback(running_task, "title", "late output", job_id: "job-running")
+    assert_equal "pending", untouched_task.reload.status
+  end
+
+  test "bulk_update can change model and status together, and honours the search box" do
+    matching_task = create_task(kind: "rewrite", status: "failed")
+    matching_task.target.article.update_columns(title: "Hormuz shipping")
+    other_task = create_task(kind: "rewrite", status: "failed")
+
+    patch bulk_update_admin_tasks_path, params: { q: "hormuz", new_model: "llama3:70b", new_status: "pending" }
+
+    matching_task.reload
+    assert_equal [ "llama3:70b", "pending" ], [ matching_task.model, matching_task.status ]
+    assert_equal [ "qwen3:14b", "failed" ], [ other_task.reload.model, other_task.status ]
+  end
+
+  test "bulk_update refuses without a filter, without a change, or with an unsupported status" do
+    task = create_task(kind: "rewrite", status: "failed")
+
+    patch bulk_update_admin_tasks_path, params: { new_model: "llama3:70b" }
+    assert_match "Filter the queue", flash[:alert]
+
+    patch bulk_update_admin_tasks_path, params: { kind: "rewrite" }
+    assert_match "Pick a new model or a new status", flash[:alert]
+
+    patch bulk_update_admin_tasks_path, params: { kind: "rewrite", new_status: "completed" }
+    assert_match "only set status to pending or failed", flash[:alert]
+
+    assert_equal [ "qwen3:14b", "failed" ], [ task.reload.model, task.status ]
+  end
+
+  test "editors can't bulk change and don't see the panel" do
+    task = create_task(kind: "rewrite", status: "failed")
+    log_in_as(create_editor_user)
+
+    get admin_tasks_path(kind: "rewrite")
+    assert_select "#bulk_change_form", count: 0
+
+    patch bulk_update_admin_tasks_path, params: { kind: "rewrite", new_status: "pending" }
+    assert_equal "failed", task.reload.status
+  end
+
+  test "index shows the bulk change panel with the matching count and saved models" do
+    LlmModel.create!(name: "llama3:70b")
+    create_task(kind: "rewrite", status: "failed")
+    create_task(kind: "translate", status: "failed")
+
+    get admin_tasks_path(kind: "rewrite")
+    assert_select "#bulk_change_form" do
+      assert_select "input[type=hidden][name=kind][value=rewrite]"
+      assert_select "button[type=submit]", text: /Apply to 1/
+      assert_select "datalist option[value=?]", "llama3:70b"
+      assert_select "datalist option[value=?]", "qwen3:14b"
+    end
+
+    get admin_tasks_path
+    assert_select "#bulk_change_form button[type=submit]", count: 0
+  end
+
   private
 
   def create_task(kind:, status: "pending")
