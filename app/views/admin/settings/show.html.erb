@@ -1,0 +1,65 @@
+<h2 class="mb-4">Settings</h2>
+
+<div class="card mb-3">
+  <div class="card-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+    <span><i class="bi bi-cpu"></i> <strong>LLM models (llmondemand)</strong></span>
+    <%= button_to refresh_llm_models_admin_settings_path, method: :post,
+          class: "btn btn-sm btn-primary", disabled: !@llmarkt_configured do %>
+      <i class="bi bi-arrow-repeat"></i> Refresh models from llmondemand
+    <% end %>
+  </div>
+  <div class="card-body">
+    <p class="small mb-2">
+      The model list is fetched only when you press <strong>Refresh</strong>
+      (<code>GET <%= @llmarkt_api_url || "https://www.llmondemand.com/api/v1" %>/models</code>), then saved here.
+      Prompt model pickers and the article comparison panels use the saved list.
+      llmondemand lists only models a worker is serving at that moment.
+    </p>
+    <p class="text-muted small mb-3">
+      Last refreshed:
+      <% if @last_refreshed_at %>
+        <%= l(@last_refreshed_at, format: :long) %> (<%= time_ago_in_words(@last_refreshed_at) %> ago)
+      <% else %>
+        never
+      <% end %>
+      <% unless @llmarkt_configured %>
+        · <span class="text-danger">llmondemand (llmarkt) isn't configured — set the <code>llmarkt_*</code> and <code>app_base_url</code> credentials.</span>
+      <% end %>
+    </p>
+
+    <% if @llm_models.any? %>
+      <div class="table-responsive">
+        <table class="table table-sm align-middle mb-0">
+          <thead>
+            <tr><th>Model</th><th>Name</th><th>Family</th><th class="text-end">Workers</th><th>Vision</th><th>Status</th><th>Used by prompts</th></tr>
+          </thead>
+          <tbody>
+            <% @llm_models.each do |llm_model| %>
+              <tr class="<%= 'text-muted' unless llm_model.offered? %>">
+                <td><code><%= llm_model.name %></code></td>
+                <td><%= llm_model.display_name %></td>
+                <td><%= llm_model.family || "—" %></td>
+                <td class="text-end"><%= llm_model.worker_count %></td>
+                <td><%= llm_model.supports_vision? ? "yes" : "—" %></td>
+                <td>
+                  <% if llm_model.offered? %>
+                    <span class="badge bg-success">offered</span>
+                  <% else %>
+                    <span class="badge bg-secondary" title="Last offered <%= llm_model.last_offered_at && l(llm_model.last_offered_at, format: :short) %>">not offered</span>
+                  <% end %>
+                </td>
+                <td>
+                  <% Array(@prompts_by_model[llm_model.name]).each do |prompt| %>
+                    <%= link_to prompt.key, edit_admin_prompt_path(prompt), class: "badge text-bg-light border text-decoration-none" %>
+                  <% end %>
+                </td>
+              </tr>
+            <% end %>
+          </tbody>
+        </table>
+      </div>
+    <% else %>
+      <p class="text-muted mb-0">No models saved yet — press <strong>Refresh models from llmondemand</strong>.</p>
+    <% end %>
+  </div>
+</div>

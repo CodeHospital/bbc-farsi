@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.0].define(version: 2026_12_09_000003) do
+ActiveRecord::Schema[8.0].define(version: 2026_12_09_000004) do
   create_table "article_reports", force: :cascade do |t|
     t.integer "article_id", null: false
     t.string "reason", null: false
@@ -133,6 +133,19 @@ ActiveRecord::Schema[8.0].define(version: 2026_12_09_000003) do
     t.datetime "updated_at", null: false
     t.index ["country_name"], name: "index_ip_geolocations_on_country_name"
     t.index ["ip"], name: "index_ip_geolocations_on_ip", unique: true
+  end
+
+  create_table "llm_models", force: :cascade do |t|
+    t.string "name", null: false
+    t.string "display_name"
+    t.string "family"
+    t.integer "worker_count", default: 0, null: false
+    t.boolean "supports_vision", default: false, null: false
+    t.boolean "offered", default: true, null: false
+    t.datetime "last_offered_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["name"], name: "index_llm_models_on_name", unique: true
   end
 
   create_table "news_publishers", force: :cascade do |t|

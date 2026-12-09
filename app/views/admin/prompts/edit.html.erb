@@ -15,18 +15,21 @@
   <% if current_user.admin? %>
     <div class="mb-3">
       <%= f.label :llm_model, "Model", class: "form-label" %>
-      <% if @grid_models.any? %>
-        <%= f.select :llm_model, prompt_model_options(@prompt, @grid_models),
+      <% if @llm_models.any? %>
+        <%= f.select :llm_model, prompt_model_options(@prompt, @llm_models),
                      { include_blank: Prompt::STAGE_PROMPT_KEYS.fetch(@prompt.stage.to_s, []).size > 1 ? "— same as the #{@prompt.stage} task —" : "— not set —" },
                      class: "form-select font-monospace" %>
         <div class="form-text">
-          Models llmondemand offers right now (refreshed every <%= LlmModels::CACHE_TTL.inspect %>).
-          Applies to tasks created from now on.
-          <%= link_to "Refresh list", refresh_models_admin_prompts_path, data: { turbo_method: :post } %>
+          llmondemand's models as saved at the last refresh
+          (<%= LlmModel.last_refreshed_at ? "#{time_ago_in_words(LlmModel.last_refreshed_at)} ago" : "never" %>) —
+          refresh them on <%= link_to "Settings", admin_settings_path %>. Applies to tasks created from now on.
         </div>
       <% else %>
         <%= f.text_field :llm_model, class: "form-control font-monospace", autocomplete: "off" %>
-        <div class="form-text text-warning">Couldn't load llmondemand's model list (is llmarkt configured?) — type the model name. Applies to tasks created from now on.</div>
+        <div class="form-text text-warning">
+          No llmondemand models saved yet — refresh them on <%= link_to "Settings", admin_settings_path %>,
+          or type the model name. Applies to tasks created from now on.
+        </div>
       <% end %>
     </div>
   <% else %>

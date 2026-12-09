@@ -58,8 +58,9 @@ class Admin::ArticlesController < Admin::BaseController
     @rewrites       = @article.rewrites.where.not(llm_model: Article::ORIGINAL_REWRITE_MODEL)
                                         .order(created_at: :desc)
     @translations   = @article.translations.order(created_at: :desc)
-    # Models for the side-by-side comparison panels: what llmondemand offers.
-    @comparison_models = LlmModels.available.map { |grid_model| grid_model[:name] }
+    # Models for the side-by-side comparison panels: what llmondemand offered
+    # at the last refresh on /admin/settings.
+    @comparison_models = LlmModel.offered.alphabetical.pluck(:name)
     @translate_prompt_model = Prompt.model_for(:translate)
     @telegram_channels = TelegramChannel.enabled.order(:name)
     @tag_suggestions = current_user.can_edit_tags? ? Tag.alphabetical.limit(1000) : Tag.none

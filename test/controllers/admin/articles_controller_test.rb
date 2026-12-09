@@ -405,10 +405,12 @@ class Admin::ArticlesControllerTest < ActionDispatch::IntegrationTest
     article = create_article
     create_rewrite(article:, attrs: { status: "completed" })
 
-    LlmModels.stub(:available, [ { name: "qwen3:14b", display_name: "Qwen3 14B", worker_count: 2, supports_vision: false } ]) do
-      get admin_article_path(article)
-    end
+    LlmModel.create!(name: "qwen3:14b", worker_count: 2)
+    LlmModel.create!(name: "retired:7b", offered: false)
+
+    get admin_article_path(article)
     assert_response :success
+    assert_select "input[name='targets[]'][value='retired:7b']", count: 0
     assert_select "#rewriteTargets input[name='targets[]'][value='qwen3:14b']"
     assert_select "#translateTargets input[name='targets[]'][value='qwen3:14b']"
   end

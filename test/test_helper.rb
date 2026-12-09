@@ -228,10 +228,6 @@ module ActiveSupport
         @llmarkt_config_originals[name] ||= Llmarkt.method(name)
         Llmarkt.define_singleton_method(name) { value }
       end
-      # Pages with a model picker ask llmondemand for its models; answer with
-      # none unless the test stubs LlmModels or this request itself.
-      stub_request(:get, "#{Llmarkt.api_url}/models")
-        .to_return(status: 200, body: "[]", headers: { "Content-Type" => "application/json" })
     end
 
     def restore_llmarkt_config

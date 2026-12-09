@@ -82,7 +82,7 @@ class LlmarktClient
   end
 
   # The grid's models, e.g. [{ "name" => "qwen3:14b", "display_name" => "Qwen3 14B",
-  # "worker_count" => 3, ... }]. See LlmModels for the cached version.
+  # "worker_count" => 3, ... }]. Saved by LlmModel.refresh_from_llmondemand!.
   def self.list_models
     raise Error, "llmarkt is not configured" unless Llmarkt.enabled?
 

@@ -2,6 +2,22 @@
 
 All notable changes to this project will be documented in this file.
 
+## 2026-12-09 — Settings page: refresh llmondemand models on demand
+
+- User prompt: "admin should have a settings page where admin can refresh the models from llmondemand so we don't fetch regularly".
+- New admin-only **Settings** page (`/admin/settings`, sidebar under Infrastructure). **Refresh models from llmondemand** calls `https://www.llmondemand.com/api/v1/models` once and saves the answer. The page lists the saved models (name, display name, family, workers, vision, offered or not, which prompts use each) and when they were last refreshed.
+- The list is saved in a new `llm_models` table (migration `20261209000004_create_llm_models`, **not run** — needs `bin/rails db:migrate`). Models llmondemand stops listing are kept and marked "not offered", so an empty answer doesn't wipe the list.
+- The prompt model picker and the article comparison panels read the saved list and no longer call llmondemand. The 10-minute cache (`LlmModels`) and the prompt page's "Refresh list" link are gone; the picker links to Settings. After migrating, press Refresh once to fill the list.
+- 9 new tests; full suite green.
+
+## 2026-12-09 — Model list: empty answers not cached, clearer message
+
+- User prompt: "models are retrieved using https://www.llmondemand.com/api/v1/models".
+- Checked: the app already calls that URL (`llmarkt_api_url` is `https://www.llmondemand.com/api/v1`) with the API key and gets `200`, but llmondemand currently answers `[]` — it lists only models a worker is serving.
+- `LlmModels` no longer caches an empty list, so models appear as soon as workers come online instead of up to 10 minutes later.
+- The prompt edit page's fallback text now says the grid offers no models right now (or the list failed), or that llmarkt isn't configured, with a **Try again** link — instead of always asking whether llmarkt is configured.
+- 1 new test; no migration.
+
 ## 2026-12-09 — Task Queue: filter by model
 
 - User prompt: "admin should be able to filter Task Queue with model".

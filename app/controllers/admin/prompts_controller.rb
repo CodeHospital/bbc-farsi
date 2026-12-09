@@ -14,16 +14,7 @@ class Admin::PromptsController < Admin::BaseController
   end
 
   def edit
-    @grid_models = LlmModels.available
-  end
-
-  # Admin-only: fetch llmondemand's model list again instead of waiting for
-  # the cache to expire.
-  def refresh_models
-    return require_admin! unless current_user.admin?
-
-    model_count = LlmModels.refresh!.size
-    redirect_back fallback_location: admin_prompts_path, notice: "Loaded #{model_count} model(s) from llmondemand."
+    @llm_models = saved_llm_models
   end
 
   # Editing a prompt never overwrites its content in place — a changed
@@ -41,7 +32,7 @@ class Admin::PromptsController < Admin::BaseController
   rescue ActiveRecord::RecordInvalid => e
     Sentry.capture_exception(e)
     @versions = @prompt.prompt_versions.order(number: :desc)
-    @grid_models = LlmModels.available
+    @llm_models = saved_llm_models
     flash.now[:alert] = e.record.errors.full_messages.to_sentence
     render :edit, status: :unprocessable_entity
   end
@@ -55,6 +46,9 @@ class Admin::PromptsController < Admin::BaseController
   private
 
   def set_prompt = @prompt = Prompt.find(params[:id])
+
+  # The models saved at the last refresh on /admin/settings, offered first.
+  def saved_llm_models = LlmModel.order(offered: :desc, name: :asc).to_a
   # The model override is admin-only; editors only tune wording and labels.
   def prompt_params
     permitted_fields = %i[name description]

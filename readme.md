@@ -144,14 +144,21 @@ signature is rejected with `401`. Multi-step tasks (e.g. rewrite body → title)
 are run one job at a time, advancing on each callback.
 
 **Models.** Every prompt has a model, picked by an admin on
-`/admin/prompts/:id/edit` from the list llmondemand advertises (`GET /models`,
-cached 10 minutes; **Refresh list** reloads it). A task runs each request on its
+`/admin/prompts/:id/edit` from the saved llmondemand model list. That list is
+fetched only when an admin presses **Refresh models from llmondemand** on
+`/admin/settings` (`GET https://www.llmondemand.com/api/v1/models` with the API
+key, i.e. `{llmarkt_api_url}/models`) and is saved in the `llm_models` table
+(migration `20261209000004`); nothing fetches it on a schedule or on page
+load. llmondemand lists only models some worker is serving at that moment;
+saved models it stops listing are kept and marked "not offered". With no
+saved models the picker is a text box. A task runs each request on its
 own prompt's model; a stage with two prompts (rewrite, refine) can leave one
 blank to use the other's. Without any model for a stage, that stage can't run:
 admin buttons show an alert, feed ingestion stores new articles without
 queueing a rewrite (or skips only the analysis). The side-by-side
-**Run Rewrites/Translations on Models** panels on an article page run on the
-models picked there, not the prompts'.
+**Run Rewrites/Translations on Models** panels on an article page list the
+saved models llmondemand offered at the last refresh, and run on the ones
+picked there, not the prompts'.
 
 **Recovery.** There is no other backend. A task whose submission failed stays
 `pending`, and a claimed task whose job has been silent past
@@ -530,6 +537,7 @@ translations: word diffs of each manual change plus edit-approval proposals
 | `/admin/translations` | View/edit translations, post to Telegram, flag for manual edit, edit history |
 | `/admin/telegram_channels` | Manage channels on any Telegram-compatible provider (provider, API URL, token, enable, autopost) *(admin-only)* |
 | `/admin/telegram_posts` | Channel posts: **Scheduled** tab (each channel's queue in delivery order with estimated send windows) and **History** tab (posted/failed posts, filter by status/channel); click a post for details |
+| `/admin/settings` | Settings: refresh and view the llmondemand model list *(admin-only)* |
 | `/admin/prompts` | Edit prompt wording (editors too, versioned) and pick each prompt's llmondemand model *(model: admin-only)* |
 | `/admin/tasks` | Task queue — status/kind/model filters, request/response inspector, retry |
 | `/admin/pending_edits` | Review queue for edits by editors flagged "Edits need approval" — diff, approve, reject (restricted editors see their own as **My Edits**) |

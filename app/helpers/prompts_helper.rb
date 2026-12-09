@@ -15,16 +15,12 @@ module PromptsHelper
     end
   end
 
-  # <select> options for the admin model picker: llmondemand's current models
-  # ("Qwen3 14B — qwen3:14b · 3 workers"), plus the prompt's own model if the
-  # grid no longer offers it.
-  def prompt_model_options(prompt, grid_models)
-    options = grid_models.map do |grid_model|
-      label = grid_model[:display_name] == grid_model[:name] ? grid_model[:name] : "#{grid_model[:display_name]} — #{grid_model[:name]}"
-      [ "#{label} · #{pluralize(grid_model[:worker_count], 'worker')}", grid_model[:name] ]
-    end
-    if prompt.llm_model.present? && grid_models.none? { |grid_model| grid_model[:name] == prompt.llm_model }
-      options.unshift([ "#{prompt.llm_model} (not offered by llmondemand right now)", prompt.llm_model ])
+  # <select> options for the admin model picker: the saved llmondemand
+  # models (LlmModel), plus the prompt's own model if it isn't among them.
+  def prompt_model_options(prompt, llm_models)
+    options = llm_models.map { |llm_model| [ llm_model.picker_label, llm_model.name ] }
+    if prompt.llm_model.present? && llm_models.none? { |llm_model| llm_model.name == prompt.llm_model }
+      options.unshift([ "#{prompt.llm_model} (not in the saved llmondemand list)", prompt.llm_model ])
     end
     options
   end

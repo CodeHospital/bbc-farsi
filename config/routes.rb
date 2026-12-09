@@ -71,7 +71,6 @@ Rails.application.routes.draw do
 
       resources :prompts, only: %i[index show edit update] do
         member { post :revert }
-        collection { post :refresh_models }
       end
 
       resources :translations, only: %i[index show edit update] do
@@ -140,6 +139,11 @@ Rails.application.routes.draw do
         collection do
           patch :bulk_prioritize
         end
+      end
+
+      # Admin-only settings (llmondemand model list, …).
+      resource :settings, only: :show, controller: :settings do
+        post :refresh_llm_models
       end
 
       # Maintenance actions (queue cleanup, etc.).

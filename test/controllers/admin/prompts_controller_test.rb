@@ -86,25 +86,30 @@ class Admin::PromptsControllerTest < ActionDispatch::IntegrationTest
     assert_equal "qwen3:14b", @prompt.reload.llm_model
   end
 
-  test "admin picks a prompt's model from llmondemand's list" do
-    grid_models = [ { name: "qwen3:14b", display_name: "Qwen3 14B", worker_count: 3, supports_vision: false } ]
+  test "admin picks a prompt's model from the saved llmondemand list, without calling llmondemand" do
+    LlmModel.create!(name: "qwen3:14b", display_name: "Qwen3 14B", worker_count: 3, last_offered_at: Time.current)
     log_in_as
+    stub_llmarkt_config
 
-    LlmModels.stub(:available, grid_models) { get edit_admin_prompt_path(@prompt) }
+    get edit_admin_prompt_path(@prompt)
     assert_select "select[name='prompt[llm_model]'] option[value='qwen3:14b']", text: /Qwen3 14B — qwen3:14b · 3 workers/
+    assert_not_requested :get, "#{Llmarkt.api_url}/models"
+  ensure
+    restore_llmarkt_config
   end
 
-  test "the model picker keeps a model llmondemand no longer offers, and falls back to a text field without a list" do
+  test "the model picker keeps a model missing from the saved list, and falls back to a text field without one" do
     @prompt.update!(llm_model: "retired:7b")
     log_in_as
 
-    LlmModels.stub(:available, [ { name: "qwen3:14b", display_name: "qwen3:14b", worker_count: 1, supports_vision: false } ]) do
-      get edit_admin_prompt_path(@prompt)
-    end
-    assert_select "option[value='retired:7b'][selected]", text: /not offered by llmondemand/
+    LlmModel.create!(name: "qwen3:14b", worker_count: 1)
+    get edit_admin_prompt_path(@prompt)
+    assert_select "option[value='retired:7b'][selected]", text: /not in the saved llmondemand list/
 
-    LlmModels.stub(:available, []) { get edit_admin_prompt_path(@prompt) }
+    LlmModel.delete_all
+    get edit_admin_prompt_path(@prompt)
     assert_select "input[type=text][name='prompt[llm_model]'][value='retired:7b']"
+    assert_select "a[href=?]", admin_settings_path
   end
 
   test "a prompt without a model shows its stage's model or that the stage can't run" do
@@ -115,15 +120,5 @@ class Admin::PromptsControllerTest < ActionDispatch::IntegrationTest
     get admin_prompts_path
     assert_match "same as the rewrite task", response.body
     assert_match "translate tasks can&#39;t run", response.body
-  end
-
-  test "refresh_models reloads the list (admin only)" do
-    log_in_as(create_editor_user)
-    post refresh_models_admin_prompts_path
-    assert_redirected_to admin_root_path
-
-    log_in_as
-    LlmModels.stub(:refresh!, [ { name: "qwen3:14b" } ]) { post refresh_models_admin_prompts_path }
-    assert_equal "Loaded 1 model(s) from llmondemand.", flash[:notice]
   end
 end
