@@ -2,6 +2,18 @@
 
 All notable changes to this project will be documented in this file.
 
+## 2026-12-09 — llmondemand only: models per prompt, Ollama servers and worker removed
+
+- User prompts: "we are using llmondemand, not local ollama server, do we still need OllamaServer?" / "yes, drop fallback / llmondemand advertises it's models, admin picks a model for each prompt".
+- **Models per prompt.** The prompt edit page has an admin-only model list loaded from llmondemand's `GET /models` (display name and worker count, cached 10 minutes, **Refresh list** button). A model the grid stopped offering stays selectable; without a list the field is a text box. Lists show each prompt's model, "same as the rewrite task" for an empty half of a two-prompt stage, or a red "not set" badge.
+- Every LLM action takes its model from the stage's prompts. With none set, admin actions show "No model is set for the … prompt", the Telegram admin bot answers the same, rake tasks abort, and feed ingestion stores articles without queueing a rewrite (or skips only the analysis).
+- **Ollama fallback removed:** `OllamaServer` and its admin page, the `/api/tasks/next|complete|fail` worker API and its `worker_api_token` credential, `Task.claim_next!`, the `ollama_url` credential, and the `worker/` program. `worker/.env` and the untracked `worker-go/` folder were left alone — delete them yourself if no longer needed.
+- **Recovery instead of fallback:** a new `LlmTaskRecovery` poller (worker role, every 5 minutes) resubmits tasks whose submission failed and claimed tasks whose job went silent past 30 minutes. Also `bin/rails bbc:resubmit_pending` and **Resubmit pending tasks now** on House Keeping. A failed task's **Retry** submits a new job when llmondemand can't retry the old one.
+- Article page: **Run Rewrites/Translations on Models** list llmondemand's models; the per-rewrite Translate picker defaults to the translate prompt's model. Server badges removed from rewrites, translations and tasks.
+- Debug curl panels now show the llmondemand `POST /jobs` request (`$LLMARKT_API_KEY` placeholder).
+- Migration `20261209000002_move_models_to_prompts_and_drop_ollama_servers` (**not run** — needs `bin/rails db:migrate`, after `20261209000001`): copies today's server models onto prompts without one, then drops `ollama_servers` and `ollama_server_id` on rewrites, translations and tasks. Check `/admin/prompts` afterwards.
+- Tests: prompt models assigned globally in `test_helper`; new tests for `LlmModels`, the picker, refresh, missing models, resubmission, housekeeping and comparison runs.
+
 ## 2026-12-09 — Prompt model: show the default, keep comparison picks
 
 - User prompt: "should we not prefill the llm_model column based on current values?" — Not prefilled: a blank model keeps following the Ollama server settings (and the per-server translate chaining), and copying today's values would freeze them.

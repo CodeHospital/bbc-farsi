@@ -219,8 +219,6 @@ class Admin::ArticlesControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "bulk_rewrite creates a rewrite task for each selected article" do
-    OllamaServer.create!(name: "Local", url: "http://localhost:11434",
-                         rewrite_models: "qwen3:14b", translate_models: "aya-expanse:32b", refine_models: "qwen3:14b")
     one = create_article
     two = create_article
 
@@ -237,7 +235,8 @@ class Admin::ArticlesControllerTest < ActionDispatch::IntegrationTest
     assert_select ".alert-danger"
   end
 
-  test "bulk_rewrite without a configured server redirects with an alert" do
+  test "bulk_rewrite without a rewrite prompt model redirects with an alert" do
+    assign_prompt_models!(rewrite: nil)
     article = create_article
 
     assert_no_difference -> { Task.count } do
@@ -249,8 +248,6 @@ class Admin::ArticlesControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "bulk_translate creates a translation task for each selected article, falling back to the original when no rewrite exists" do
-    OllamaServer.create!(name: "Local", url: "http://localhost:11434",
-                         rewrite_models: "qwen3:14b", translate_models: "aya-expanse:32b", refine_models: "qwen3:14b")
     with_rewrite    = create_article
     create_rewrite(article: with_rewrite, attrs: { status: "completed" })
     without_rewrite = create_article
@@ -270,11 +267,6 @@ class Admin::ArticlesControllerTest < ActionDispatch::IntegrationTest
 
   # ── AI bias/fact analysis ─────────────────────────────────────────────────
 
-  def create_rewrite_server
-    OllamaServer.create!(name: "Local", url: "http://localhost:11434",
-                         rewrite_models: "qwen3:14b", translate_models: "aya-expanse:32b", refine_models: "qwen3:14b")
-  end
-
   def analyzed_attributes
     { bias_left_percent: 20, bias_center_percent: 70, bias_right_percent: 10,
       factual_percent: 85, speculative_percent: 15, analysis_reasoning: "Wire-style.", analysis_status: "completed" }
@@ -293,7 +285,6 @@ class Admin::ArticlesControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "analyze queues an analyze task for the article" do
-    create_rewrite_server
     article = create_article
 
     assert_difference -> { Task.where(kind: "analyze", target: article).count }, 1 do
@@ -324,7 +315,6 @@ class Admin::ArticlesControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "bulk_analyze and analyze_missing queue analyze tasks" do
-    create_rewrite_server
     one = create_article
     two = create_article
     create_article(attrs: analyzed_attributes)
@@ -339,7 +329,6 @@ class Admin::ArticlesControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "reanalyze_all queues low-priority analyze tasks for every non-archived article once" do
-    create_rewrite_server
     unanalyzed_article = create_article
     analyzed_article   = create_article(attrs: analyzed_attributes)
     create_article(attrs: { archived: true })
@@ -369,7 +358,6 @@ class Admin::ArticlesControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "editors cannot reanalyze all articles" do
-    create_rewrite_server
     create_article
     log_in_as(create_editor_user)
 
@@ -392,12 +380,36 @@ class Admin::ArticlesControllerTest < ActionDispatch::IntegrationTest
     assert_select "#edit_history ins.diff-insert", text: "جدید"
   end
 
-  test "analyze uses the configured analysis model" do
-    OllamaServer.create!(name: "Analysis box", url: "http://localhost:11434", analyze_models: "gemma3:27b")
+  test "analyze uses the analyze prompt's model" do
+    assign_prompt_models!(analyze: "gemma3:27b")
     article = create_article
 
     post analyze_admin_article_path(article)
     task = Task.where(kind: "analyze", target: article).last
     assert_equal "gemma3:27b", task.model
+  end
+
+  test "multi_rewrite runs one rewrite per chosen model, ignoring the prompt models" do
+    article = create_article
+
+    assert_difference -> { Task.where(kind: "rewrite").count }, 2 do
+      post multi_rewrite_admin_article_path(article), params: { targets: [ "llama3:70b", "gemma3:27b" ] }
+    end
+    tasks = Task.where(kind: "rewrite").order(:id).last(2)
+    assert_equal %w[llama3:70b gemma3:27b], tasks.map(&:model)
+    assert(tasks.all? { |task| task.requests.none? { |request| request["model"] } })
+    assert(tasks.none?(&:chain_translate))
+  end
+
+  test "show lists llmondemand's models in the comparison panels" do
+    article = create_article
+    create_rewrite(article:, attrs: { status: "completed" })
+
+    LlmModels.stub(:available, [ { name: "qwen3:14b", display_name: "Qwen3 14B", worker_count: 2, supports_vision: false } ]) do
+      get admin_article_path(article)
+    end
+    assert_response :success
+    assert_select "#rewriteTargets input[name='targets[]'][value='qwen3:14b']"
+    assert_select "#translateTargets input[name='targets[]'][value='qwen3:14b']"
   end
 end

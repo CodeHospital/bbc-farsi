@@ -64,7 +64,7 @@ class Admin::PromptsControllerTest < ActionDispatch::IntegrationTest
   test "admin can set and clear a prompt's model" do
     log_in_as
     get edit_admin_prompt_path(@prompt)
-    assert_select "input[name='prompt[llm_model]']"
+    assert_select "[name='prompt[llm_model]']"
 
     patch admin_prompt_path(@prompt), params: { prompt: { name: @prompt.name, content: @prompt.current_prompt_version.content, llm_model: "  qwen3:14b  " } }
     assert_response :redirect
@@ -79,22 +79,51 @@ class Admin::PromptsControllerTest < ActionDispatch::IntegrationTest
     log_in_as(create_editor_user)
 
     get edit_admin_prompt_path(@prompt)
-    assert_select "input[name='prompt[llm_model]']", count: 0
+    assert_select "[name='prompt[llm_model]']", count: 0
 
     patch admin_prompt_path(@prompt), params: { prompt: { name: @prompt.name, content: @prompt.current_prompt_version.content, llm_model: "llama3:8b" } }
     assert_response :redirect
     assert_equal "qwen3:14b", @prompt.reload.llm_model
   end
 
-  test "a blank model shows which server model it currently means" do
-    OllamaServer.create!(name: "Local", url: "http://localhost:11434", rewrite_models: "qwen3:14b")
-    rewrite_prompt = Prompt.find_by!(key: "rewrite_body")
+  test "admin picks a prompt's model from llmondemand's list" do
+    grid_models = [ { name: "qwen3:14b", display_name: "Qwen3 14B", worker_count: 3, supports_vision: false } ]
     log_in_as
 
-    get edit_admin_prompt_path(rewrite_prompt)
-    assert_select "input[name='prompt[llm_model]'][placeholder=?]", "Default: qwen3:14b (Local)"
+    LlmModels.stub(:available, grid_models) { get edit_admin_prompt_path(@prompt) }
+    assert_select "select[name='prompt[llm_model]'] option[value='qwen3:14b']", text: /Qwen3 14B — qwen3:14b · 3 workers/
+  end
 
-    get admin_prompt_path(rewrite_prompt)
-    assert_match "Default: qwen3:14b (Local)", response.body
+  test "the model picker keeps a model llmondemand no longer offers, and falls back to a text field without a list" do
+    @prompt.update!(llm_model: "retired:7b")
+    log_in_as
+
+    LlmModels.stub(:available, [ { name: "qwen3:14b", display_name: "qwen3:14b", worker_count: 1, supports_vision: false } ]) do
+      get edit_admin_prompt_path(@prompt)
+    end
+    assert_select "option[value='retired:7b'][selected]", text: /not offered by llmondemand/
+
+    LlmModels.stub(:available, []) { get edit_admin_prompt_path(@prompt) }
+    assert_select "input[type=text][name='prompt[llm_model]'][value='retired:7b']"
+  end
+
+  test "a prompt without a model shows its stage's model or that the stage can't run" do
+    assign_prompt_models!(rewrite: nil, tag: nil)
+    Prompt.find_by!(key: "rewrite_body").update!(llm_model: "qwen3:14b")
+    log_in_as
+
+    get admin_prompts_path
+    assert_match "same as the rewrite task", response.body
+    assert_match "tag tasks can&#39;t run", response.body
+  end
+
+  test "refresh_models reloads the list (admin only)" do
+    log_in_as(create_editor_user)
+    post refresh_models_admin_prompts_path
+    assert_redirected_to admin_root_path
+
+    log_in_as
+    LlmModels.stub(:refresh!, [ { name: "qwen3:14b" } ]) { post refresh_models_admin_prompts_path }
+    assert_equal "Loaded 1 model(s) from llmondemand.", flash[:notice]
   end
 end

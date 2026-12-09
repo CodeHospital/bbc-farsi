@@ -57,12 +57,8 @@ class Admin::TranslationsController < Admin::BaseController
   end
 
   def rerun
-    Task.enqueue_translate(
-      @translation.rewrite,
-      server: @translation.ollama_server,
-      model:  @translation.llm_model
-    )
-    redirect_to admin_article_path(@translation.article), notice: "Translation task re-created (#{@translation.llm_model})."
+    task = Task.enqueue_translate(@translation.rewrite)
+    redirect_to admin_article_path(@translation.article), notice: "Translation task re-created (#{task.model})."
   end
 
   def activate
@@ -92,39 +88,31 @@ class Admin::TranslationsController < Admin::BaseController
   end
 
   def refine
-    server, model = OllamaServer.pick(:refine)
-    return redirect_to(admin_article_path(@translation.article),
-      alert: "No Ollama servers with refine models configured.") unless server
-
-    Task.enqueue_refine(@translation, server:, model:)
-    redirect_to admin_article_path(@translation.article),
-      notice: "Refine task created (#{server.name} / #{model})."
+    task = Task.enqueue_refine(@translation)
+    redirect_to admin_article_path(@translation.article), notice: "Refine task created (#{task.model})."
   end
 
-  # Re-queue a translation task for every selected translation, reusing each
-  # one's own server/model — same as the single #rerun action.
+  # Re-queue a translation task for every selected translation, on the
+  # translate prompt's current model — same as the single #rerun action.
   def bulk_rerun
     translation_ids = Array(params[:translation_ids]).reject(&:blank?)
     return redirect_back(fallback_location: admin_translations_path, alert: "Select at least one translation.") if translation_ids.empty?
 
     Translation.where(id: translation_ids).find_each do |translation|
-      Task.enqueue_translate(translation.rewrite, server: translation.ollama_server, model: translation.llm_model)
+      Task.enqueue_translate(translation.rewrite)
     end
     redirect_back fallback_location: admin_translations_path, notice: "Retranslation queued for #{translation_ids.size} translation(s)."
   end
 
-  # Queue a refine task for every selected translation, mirroring the single
-  # #refine action's server/model selection.
+  # Queue a refine task for every selected translation, like #refine.
   def bulk_refine
     translation_ids = Array(params[:translation_ids]).reject(&:blank?)
     return redirect_back(fallback_location: admin_translations_path, alert: "Select at least one translation.") if translation_ids.empty?
 
-    server, model = OllamaServer.pick(:refine)
-    return redirect_back(fallback_location: admin_translations_path, alert: "No Ollama servers with refine models configured.") unless server
-
-    Translation.where(id: translation_ids).find_each { |translation| Task.enqueue_refine(translation, server:, model:) }
+    refine_model = Prompt.model_for!(:refine)
+    Translation.where(id: translation_ids).find_each { |translation| Task.enqueue_refine(translation) }
     redirect_back fallback_location: admin_translations_path,
-                  notice: "Refine task created for #{translation_ids.size} translation(s) (#{server.name} / #{model})."
+                  notice: "Refine task created for #{translation_ids.size} translation(s) (#{refine_model})."
   end
 
   def post_to_channel
@@ -162,7 +150,7 @@ class Admin::TranslationsController < Admin::BaseController
     end
   end
 
-  def set_translation = @translation = Translation.includes(:article, :rewrite, :ollama_server).find(params[:id])
+  def set_translation = @translation = Translation.includes(:article, :rewrite).find(params[:id])
   def translation_params = params.require(:translation).permit(:translated_title, :translated_body)
 
   # ORDER BY clause from whitelisted params, newest-first as a stable tiebreaker.

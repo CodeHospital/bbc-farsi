@@ -20,23 +20,26 @@ Convert the `update.rb` script into a full Rails 8 admin web app.
 - `FeedIngestor` — fetch enabled feeds (fetcher picked per `feed.source`), upsert Articles, enqueue rewrite Tasks
 - `Autoposter` — post active completed Translations to autopost channels
 - `ArticleRewriter` / `ArticleTranslator` / `TranslationRefiner` — build LLM chat
-  `requests` and `process(responses)`; prompt logic only, no Ollama calls
-- `OllamaClient` — builds the admin "debug curl" command (display only)
+  `requests` and `process(responses)`; prompt logic only, no LLM calls
+- `LlmJobCurl` — builds the admin "debug curl" command (llmondemand `POST /jobs`, display only)
+- `LlmModels` — cached list of the models llmondemand offers (`GET /models`), for the per-prompt model picker
 - `TelegramPoster` — sends translated message to a channel
 - `ShareHashtags` — `#<publisher> #<country>` hashtags appended to the title line of every channel post and website share text (country from `Feed::SOURCE_COUNTRY_CODES`)
 
-### Task queue (replaces the background job system)
-The Rails app does **no** LLM work and never calls Ollama. Instead it creates
-`Task` rows (kind: rewrite / translate / refine). A separate **worker client**
-(`worker/worker.rb`, runs where Ollama lives) claims tasks over a protected API,
-calls Ollama, and posts results back.
+### Task log + llmondemand (replaces the background job system)
+The Rails app does **no** LLM work itself. It creates `Task` rows (kind:
+analyze / rewrite / translate / refine / tag / feature) and submits each to
+llmondemand (llmarkt, `LlmarktSubmitter`); results arrive on the
+`POST /api/llm_callbacks` webhook. (The Ollama worker and `OllamaServer` were
+removed on 2026-12-09.)
 
-- `Task` — DB-backed queue; polymorphic `target` (Rewrite or Translation);
-  lifecycle `pending → claimed → completed/failed`; holds model, server URL, and
-  chat `requests`. `complete!` chains the next task (rewrite → translate →
-  autopost).
-- Worker API (bearer `WORKER_API_TOKEN`): `GET /api/tasks/next`,
-  `POST /api/tasks/:id/complete`, `POST /api/tasks/:id/fail`.
+- `Task` — polymorphic `target`; lifecycle `pending → claimed → completed/failed`;
+  holds the model and chat `requests` (each request may carry its own `model`).
+  `complete!` chains the next task (rewrite → translate → refine → autopost).
+- Models come from the prompts (`Prompt#llm_model`, `Prompt.model_for(stage)`);
+  admins pick them from llmondemand's list. No model → `Prompt::ModelMissing`.
+- Recovery: the `LlmTaskRecovery` poller resubmits stale claimed tasks and
+  unsubmitted pending ones (`Task.reclaim_stale!`, `Task.resubmit_pending!`).
 
 ### Periodic work (no in-app scheduler)
 Driven by an external scheduler (system cron) or the admin UI:
@@ -59,7 +62,7 @@ Driven by an external scheduler (system cron) or the admin UI:
 
 ### Tech Stack
 - Rails 8, SQLite3
-- DB-backed `Task` queue + external worker client (LLM work)
+- DB-backed `Task` log + llmondemand grid (LLM work)
 - Solid Cache (Rails.cache only)
 - Bootstrap 5 CDN (admin UI)
 - dotenv-rails (.env loading)
@@ -232,3 +235,4 @@ Driven by an external scheduler (system cron) or the admin UI:
 - [x] **Per-prompt model, admin-editable** (migration `20261209000001_add_llm_model_to_prompts` created, NOT run — user prompt: "admin should be able to edit the model used for each prompt"): `prompts.llm_model` (blank = server model). `Admin::PromptsController` permits it for admins only; edit form has a datalist from `Prompt.known_models`; index/show display it. `Task before_validation :apply_prompt_models` stamps `"model"` on each request whose prompt has an override (`Prompt.model_overrides_for_versions`) and sets `task.model` to the first request's model; `sync_target_llm_model` keeps the Rewrite/Translation `llm_model` in step. `LlmarktSubmitter.submit_request`, `worker/worker.rb` and `worker-go/task.go` use the request's model, else the task's. 5 new tests; full suite 957 runs, 1 pre-existing failure (`StoryAnimationsControllerTest` expects a `.story-zips li small` count the partial no longer renders), rubocop clean, Go worker builds.
 - [x] **Fix story-zip front-page test** (no migrations — user prompt: "bin/rails test test/controllers/story_animations_controller_test.rb:20 is broken"): commit `06f9c94` dropped the `<small>` picture count from `news/_story_zips`; the test now asserts no `small` and checks the count in the download link's `aria-label`. Story animation tests 8/8 green.
 - [x] **Prompt model: no prefill, show the default, comparison runs exempt** (no migrations — user prompt: "should we not prefill the llm_model column based on current values?"): decided against prefilling (would freeze `OllamaServer.pick` choices and the per-server translate chaining). `Prompt::SERVER_MODEL_TYPES` + `Prompt#default_server_model`; `PromptsHelper#prompt_default_model_label` shown on the prompt list/page and as the field placeholder. `Task` virtual attribute `use_prompt_models` (default true); `enqueue_rewrite`/`enqueue_translate` accept it and `multi_rewrite`/`multi_translate` pass false. 2 new tests; full suite 959/959 green, rubocop clean.
+- [x] **Drop Ollama servers and the Ollama worker; models per prompt from llmondemand** (migration `20261209000002_move_models_to_prompts_and_drop_ollama_servers` created, NOT run — user prompts: "we are using llmondemand, not local ollama server, do we still need OllamaServer?" / "yes, drop fallback / llmondemand advertises it's models, admin picks a model for each prompt"): `LlmarktClient.list_models` (`GET /models`) + `LlmModels` (10-min cache, `refresh!`). Prompt edit form: admin-only `<select>` of grid models (display name, worker count; keeps an unlisted current model; text field when the list is empty) + **Refresh list** (`refresh_models`). `Prompt::STAGE_PROMPT_KEYS`, `model_for(stage)`, `model_for!` → `Prompt::ModelMissing` (rescued in `Admin::BaseController` as an alert), `effective_llm_model`, `PromptsHelper#prompt_model_summary`. `Task.enqueue_*` no longer take `server:`; model defaults to the stage's prompt model (comparison runs pass `model:` + `use_prompt_models: false`). Removed: `OllamaServer` (model/controller/views/routes/sidebar/versions link), `Api::TasksController`/`Api::BaseController` + routes, `Task.claim_next!`, `OllamaClient`, `AppCredentials.worker_api_token`/`ollama_url`, tracked `worker/` program files (`worker/.env` and the untracked `worker-go/` left in place). Added `Task#resubmit!`, `Task.resubmit_pending!` (2-min grace), `reclaim_stale!` now resubmits; `retry!` falls back to a new job; `LlmTaskRecovery` poller (5 min); `bbc:resubmit_pending`; Housekeeping **Resubmit pending tasks now**. Article page comparison panels list llmondemand models. `LlmJobCurl` replaces the Ollama debug curl. Migration copies the old per-type server models onto prompts (tag/feature ← refine else translate, analyze ← analyze else rewrite), then drops `ollama_servers` and the three `ollama_server_id` columns; schema.rb updated by hand. Tests: global `assign_prompt_models!` in test_helper, `claim_next_pending_task` helper; full suite 950 runs green, rubocop + zeitwerk clean.

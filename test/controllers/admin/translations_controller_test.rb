@@ -152,8 +152,6 @@ class Admin::TranslationsControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "rewrite-the-article action creates a rewrite task" do
-    OllamaServer.create!(name: "Local", url: "http://localhost:11434",
-                         rewrite_models: "qwen3:14b", translate_models: "aya-expanse:32b", refine_models: "qwen3:14b")
     translation = translation_with(title: "Alpha")
 
     assert_difference -> { Task.where(kind: "rewrite").count }, 1 do
@@ -216,8 +214,6 @@ class Admin::TranslationsControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "bulk_refine creates a refine task for each selected translation" do
-    OllamaServer.create!(name: "Local", url: "http://localhost:11434",
-                         rewrite_models: "qwen3:14b", translate_models: "aya-expanse:32b", refine_models: "qwen3:14b")
     one = translation_with(title: "Alpha")
     two = translation_with(title: "Beta")
 
@@ -227,7 +223,8 @@ class Admin::TranslationsControllerTest < ActionDispatch::IntegrationTest
     assert_response :redirect
   end
 
-  test "bulk_refine without a configured server redirects with an alert" do
+  test "bulk_refine without a refine prompt model redirects with an alert" do
+    assign_prompt_models!(refine: nil)
     translation = translation_with(title: "Alpha")
 
     assert_no_difference -> { Task.where(kind: "refine").count } do

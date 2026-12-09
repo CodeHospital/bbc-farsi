@@ -122,24 +122,24 @@ class SplitHostsTest < ActionDispatch::IntegrationTest
     assert_response :not_found
   end
 
-  test "the worker API answers on the API host only" do
+  test "the llmondemand webhook answers on the API host only" do
     host! API_HOST
-    get api_tasks_next_path
+    post api_llm_callbacks_path
     assert_response :unauthorized
 
     host! PUBLIC_HOST
-    get api_tasks_next_path
+    post api_llm_callbacks_path
     assert_response :not_found
 
     host! ADMIN_HOST
-    get api_tasks_next_path
+    post api_llm_callbacks_path
     assert_response :not_found
   end
 
-  test "the legacy_api_on_public credential keeps the worker API on the public host during the move" do
+  test "the legacy_api_on_public credential keeps the API on the public host during the move" do
     stub_credentials(legacy_api_on_public: true)
     host! PUBLIC_HOST
-    get api_tasks_next_path
+    post api_llm_callbacks_path
     assert_response :unauthorized
   end
 

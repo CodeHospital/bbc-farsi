@@ -1,0 +1,15 @@
+<%# One checkbox per llmondemand model for the side-by-side comparison panels.
+    Locals: models (names), id_prefix ("rw"/"tr"). %>
+<div class="row row-cols-1 row-cols-md-2 row-cols-lg-3 g-1 mb-3">
+  <% models.each do |model| %>
+    <div class="col">
+      <div class="form-check">
+        <%= check_box_tag "targets[]", model, false,
+              id: "#{id_prefix}_#{model.parameterize}", class: "form-check-input" %>
+        <label class="form-check-label font-monospace small" for="<%= id_prefix %>_<%= model.parameterize %>">
+          <%= model %>
+        </label>
+      </div>
+    </div>
+  <% end %>
+</div>

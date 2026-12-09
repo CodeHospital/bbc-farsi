@@ -15,19 +15,24 @@
   <% if current_user.admin? %>
     <div class="mb-3">
       <%= f.label :llm_model, "Model", class: "form-label" %>
-      <%= f.text_field :llm_model, class: "form-control font-monospace", list: "prompt-known-models",
-                       placeholder: prompt_default_model_label(@prompt), autocomplete: "off" %>
-      <datalist id="prompt-known-models">
-        <% @known_models.each do |known_model| %>
-          <option value="<%= known_model %>"></option>
-        <% end %>
-      </datalist>
-      <div class="form-text">LLM model used for requests built from this prompt. Leave blank to use the model picked from the Ollama server settings. Applies to tasks created from now on.</div>
+      <% if @grid_models.any? %>
+        <%= f.select :llm_model, prompt_model_options(@prompt, @grid_models),
+                     { include_blank: Prompt::STAGE_PROMPT_KEYS.fetch(@prompt.stage.to_s, []).size > 1 ? "— same as the #{@prompt.stage} task —" : "— not set —" },
+                     class: "form-select font-monospace" %>
+        <div class="form-text">
+          Models llmondemand offers right now (refreshed every <%= LlmModels::CACHE_TTL.inspect %>).
+          Applies to tasks created from now on.
+          <%= link_to "Refresh list", refresh_models_admin_prompts_path, data: { turbo_method: :post } %>
+        </div>
+      <% else %>
+        <%= f.text_field :llm_model, class: "form-control font-monospace", autocomplete: "off" %>
+        <div class="form-text text-warning">Couldn't load llmondemand's model list (is llmarkt configured?) — type the model name. Applies to tasks created from now on.</div>
+      <% end %>
     </div>
-  <% elsif @prompt.llm_model.present? %>
+  <% else %>
     <div class="mb-3">
       <span class="form-label d-block">Model</span>
-      <code><%= @prompt.llm_model %></code> <small class="text-muted">(only admins can change it)</small>
+      <%= prompt_model_summary(@prompt) %> <small class="text-muted">(only admins can change it)</small>
     </div>
   <% end %>
   <div class="mb-3">

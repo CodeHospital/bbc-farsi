@@ -1,20 +1,18 @@
 # Khabarestan Rails App
 
-A Rails 8 admin web app that fetches international news RSS feeds (BBC, NYT and others), rewrites articles using a local LLM (Ollama), translates them to Persian, and autoposts to Telegram, Bale (bale.ai), other Telegram-compatible channels, WhatsApp, Instagram and TikTok.
+A Rails 8 admin web app that fetches international news RSS feeds (BBC, NYT and others), rewrites articles with an LLM (on [llmondemand](https://www.llmondemand.com)), translates them to Persian, and autoposts to Telegram, Bale (bale.ai), other Telegram-compatible channels, WhatsApp, Instagram and TikTok.
 
-LLM work is **not** done inside the web app. The app enqueues **tasks** in a
-database-backed queue; a separate [worker client](worker/README.md) — which has
-access to Ollama — claims tasks over a protected API, runs them, and posts the
-results back. This decouples the web app from Ollama entirely (the worker can run
-on a different, GPU-equipped machine).
+LLM work is **not** done inside the web app. The app records each piece of
+work as a **task** and submits it to the llmondemand (llmarkt) grid, which
+posts the result back to a webhook. An admin picks the model for each prompt
+from the models llmondemand offers.
 
 ## Tech Stack
 
 - **Ruby** 3.3.14 / **Rails** 8
 - **SQLite3** (development/test) / **PostgreSQL** (production, via the `database_url` credential) — database
-- **DB-backed task queue** + standalone worker client — LLM work
+- **DB-backed task log** + llmondemand (llmarkt) grid — LLM work
 - **Solid Cache** — `Rails.cache` store
-- **Ollama** — local LLM inference, called by the worker (not the app)
 - **feedjira + httparty** — RSS fetching
 - **telegram-bot-ruby** — Telegram posting
 - **Bootstrap 5** — admin UI
@@ -27,7 +25,7 @@ on a different, GPU-equipped machine).
 - Ruby 3.3.14 (see `.ruby-version`)
 - Bundler
 - SQLite3
-- [Ollama](https://ollama.com) running locally
+- An llmondemand (llmarkt) API key, for any LLM work
 
 ---
 
@@ -57,7 +55,6 @@ template with every key. Copy the ones you need into `credentials:edit`.
 | Credential key | Required? | Purpose |
 |---|---|---|
 | `admin_username` / `admin_password` / `admin_email` | **yes** (app won't boot without them, except in test) | Bootstrap admin, used once by `bin/rails db:seed` to create the first admin `User` row if no users exist yet. After that, manage users at `/admin/users`. |
-| `worker_api_token` | **yes** (worker API rejects every call without it) | Shared bearer token for the worker API (`/api/tasks`). Must match the worker's own `WORKER_API_TOKEN` env. |
 | `database_url` | production only | PostgreSQL connection string, e.g. `postgres://user:password@host:5432/khabarestan_production`. Development/test use SQLite. |
 | `app_base_url` | for llmarkt / Telegram admin bot / mail links | Public URL of this app. Also added to production's allowed hosts. |
 | `llmarkt_api_url` / `llmarkt_api_key` / `llmarkt_model_match` | optional | llmarkt LLM grid (see below) |
@@ -66,7 +63,6 @@ template with every key. Copy the ones you need into `credentials:edit`.
 | `telegram_admin_bot_token` / `telegram_admin_chat_id` / `telegram_admin_webhook_secret` | optional | Telegram admin notification bot (see below) |
 | `contact_email` | optional | Contact address shown on the public `/terms` and `/privacy` pages (hidden when unset). |
 | `ip_location_api_url` | optional | IP → location endpoint, e.g. `https://relay.codehospital.com/api/v1/locations` (the app appends `?ip=`). Used for page-view and guest-edit location. When unset, no lookup is made and no location is recorded. |
-| `ollama_url` | optional | Only used for the admin "debug curl" panels (default `http://localhost:11434`). The app itself never calls Ollama. |
 
 Also in credentials: `legacy_api_on_public`, `rails_log_level` and
 `rails_max_threads` (database pool size) — see
@@ -76,12 +72,10 @@ every key with a placeholder.
 Only process-level knobs that must exist before credentials can be read, or
 that differ per container, stay in the environment: `RAILS_MASTER_KEY`,
 `RAILS_ENV`, `APP_ROLE`, `PORT`, `WEB_CONCURRENCY`, `PIDFILE` (Puma's thread
-count too), `RETRY_MISSING` (a one-off rake flag) and `CI` (tests). The
-standalone worker (`worker/`) is a separate program that cannot read Rails
-credentials and keeps its own env config (see [worker/README.md](worker/README.md)).
+count too), `RETRY_MISSING` (a one-off rake flag) and `CI` (tests).
 
 > **Migrating from `.env`:** each old env var maps to the lower-case credential
-> of the same name (`WORKER_API_TOKEN` → `worker_api_token`, `DATABASE_URL` →
+> of the same name (`DATABASE_URL` →
 > `database_url`, `APP_BASE_URL` → `app_base_url`, …). Copy every value into
 > `bin/rails credentials:edit`, then run `bin/rails bbc:credentials` to confirm.
 > The old `TELEGRAM_BOT_TOKEN` / `TELEGRAM_CHANNEL` vars were only used by the
@@ -106,148 +100,80 @@ yourself) from `/admin/users`. The credentials are not read at login time.
 bin/dev
 ```
 
-`bin/dev` just boots Puma (`bin/rails server` is equivalent). The web app only
-enqueues tasks — to actually process them you also need to run the
-[worker client](worker/README.md) somewhere with access to Ollama:
-
-```bash
-WORKER_API_TOKEN=<same value as the worker_api_token credential> ruby worker/worker.rb
-```
+`bin/dev` just boots Puma (`bin/rails server` is equivalent). Tasks run on
+llmondemand once the `llmarkt_*` and `app_base_url` credentials are set and
+every prompt has a model (`/admin/prompts`, see below). llmondemand must be
+able to reach `app_base_url` to deliver results.
 
 Visit `http://localhost:3000/admin` and log in with the admin account seeded above.
 
 ---
 
-## Ollama Setup
+## LLM backend: llmondemand (llmarkt)
 
-The app uses two models via Ollama:
+LLM work always starts as a **task** in the `tasks` table (analyze, rewrite,
+translate, refine, feature, tag). A task is submitted to the llmondemand grid
+the moment it is enqueued, and the result is delivered back via a webhook:
 
-| Purpose | Model |
+```
+ Rails app ──POST /jobs──▶ llmondemand grid ──webhook──▶ POST /api/llm_callbacks ──▶ Rails app
+```
+
+Configure it in **Rails credentials**:
+
+| Credential key | Purpose |
 |---|---|
-| Article rewriting | `qwen3:14b` |
-| Persian translation & refinement | `aya-expanse:32b` |
-
-### Install Ollama
-
-**macOS:**
+| `llmarkt_api_url` | API base incl. version, e.g. `https://llmarkt.codehospital.com/api/v1` |
+| `llmarkt_api_key` | Bearer token |
+| `app_base_url` | Public URL of **this** app, so the webhook can reach it |
+| `llmarkt_model_match` | `family` (default) or `exact` |
 
 ```bash
-brew install ollama
+bin/rails credentials:edit
+# llmarkt_api_url: https://llmarkt.codehospital.com/api/v1
+# llmarkt_api_key: <token>
+# app_base_url: https://news.example.com
 ```
 
-Or download the installer from [ollama.com/download](https://ollama.com/download).
+Each submitted job's `webhook_url` carries a signed token encoding the task id
+and request key, so `POST /api/llm_callbacks` knows where to route the result
+and needs no job-mapping table. The webhook is **also** verified against the
+`X-LLMOnDemand-Signature` header (HMAC-SHA256 of the raw body keyed with the
+API key, constant-time comparison) before it's trusted — a missing or invalid
+signature is rejected with `401`. Multi-step tasks (e.g. rewrite body → title)
+are run one job at a time, advancing on each callback.
 
-**Linux:**
+**Models.** Every prompt has a model, picked by an admin on
+`/admin/prompts/:id/edit` from the list llmondemand advertises (`GET /models`,
+cached 10 minutes; **Refresh list** reloads it). A task runs each request on its
+own prompt's model; a stage with two prompts (rewrite, refine) can leave one
+blank to use the other's. Without any model for a stage, that stage can't run:
+admin buttons show an alert, feed ingestion stores new articles without
+queueing a rewrite (or skips only the analysis). The side-by-side
+**Run Rewrites/Translations on Models** panels on an article page run on the
+models picked there, not the prompts'.
 
-```bash
-curl -fsSL https://ollama.com/install.sh | sh
-```
+**Recovery.** There is no other backend. A task whose submission failed stays
+`pending`, and a claimed task whose job has been silent past
+`Task::STALE_AFTER` (30 min) counts as lost. The worker role's
+`LlmTaskRecovery` poller (every 5 minutes) resubmits both. By hand:
+`bin/rails bbc:resubmit_pending`, `bin/rails bbc:reclaim_stale`, or
+**Resubmit pending tasks now** on `/admin/housekeeping`. When the llmarkt
+credentials are missing, tasks just stay `pending`.
 
-**Docker:**
+**Upgrading from Ollama servers.** Run `bin/rails db:migrate`. Migration
+`20261209000001` adds `prompts.llm_model`. `20261209000002` copies each
+stage's model from the old server settings onto prompts that have none
+(rewrite → rewrite prompts, translate → translate, refine → refine prompts,
+analyze → analyze else rewrite, tag/feature → refine else translate). It then
+drops `ollama_servers` and the `ollama_server_id` columns. Afterwards, check
+`/admin/prompts`: copied names are Ollama names, and with `llmarkt_model_match:
+family` llmondemand routes them to a matching model. The Ollama worker
+(`worker/`) and its `/api/tasks/*` API are gone; the `worker_api_token`
+credential is no longer read.
 
-```bash
-docker run -d -p 11434:11434 --name ollama ollama/ollama
-```
-
-### Pull the required models
-
-```bash
-ollama pull qwen3:14b
-ollama pull aya-expanse:32b
-```
-
-> `aya-expanse:32b` is a large model (~20 GB). Make sure you have sufficient disk space and RAM (or a GPU with enough VRAM).
-
-### Start the Ollama server
-
-```bash
-ollama serve
-```
-
-By default Ollama listens on `http://localhost:11434`. If you run it on a different host or port (e.g. a remote GPU server), set `OLLAMA_URL` in the **worker's** environment. For the admin "debug curl" panels, also set the `ollama_url` credential:
-
-```
-OLLAMA_URL=http://192.168.1.50:11434          # worker env
-ollama_url: http://192.168.1.50:11434         # bin/rails credentials:edit
-```
-
-### Verify Ollama is reachable
-
-```bash
-curl http://localhost:11434/api/tags
-```
-
-You should see a JSON list of your locally available models.
-
----
-
-## LLM backends: llmarkt (primary) + Ollama worker (fallback)
-
-LLM work always starts as a **task** in the `tasks` table (rewrite, translate,
-refine, feature, tag). There are two ways a task gets executed:
-
-1. **llmarkt (vibeearning) grid — primary, webhook-based.** When llmarkt is
-   configured, a task is submitted to the grid the moment it is enqueued, and
-   the result is delivered back via a webhook. No worker process is needed.
-
-   ```
-    Rails app ──POST /v1/jobs──▶ llmarkt grid ──webhook──▶ POST /api/llm_callbacks ──▶ Rails app
-   ```
-
-   Configure it in **Rails credentials**:
-
-   | Credential key | Purpose |
-   |---|---|
-   | `llmarkt_api_url` | API base incl. version, e.g. `https://llmarkt.codehospital.com/api/v1` |
-   | `llmarkt_api_key` | Bearer token |
-   | `app_base_url` | Public URL of **this** app, so llmarkt's webhook can reach it |
-   | `llmarkt_model_match` | `family` (default) or `exact` |
-
-   ```bash
-   bin/rails credentials:edit
-   # llmarkt_api_url: https://llmarkt.codehospital.com/api/v1
-   # llmarkt_api_key: <token>
-   # app_base_url: https://news.example.com
-   ```
-
-   Each submitted job's `webhook_url` carries a signed token encoding the task id
-   and request key, so `POST /api/llm_callbacks` knows where to route the result
-   (not the worker bearer) and needs no job-mapping table. The webhook is **also**
-   verified against the grid's `X-Vibe-Signature` header (HMAC-SHA256 of the raw
-   body keyed with the API key, constant-time comparison) before it's trusted —
-   a missing or invalid signature is rejected with `401`. Multi-step tasks (e.g.
-   rewrite body → title) are run one job at a time, advancing on each callback.
-
-   When the three required values are absent, llmarkt is **disabled** and tasks
-   stay `pending` for the worker below — the app behaves exactly as before.
-
-2. **Ollama worker — fallback / self-hosted.** A separate **worker client**
-   claims `pending` tasks over a protected API, runs them against Ollama, and
-   posts the results back. Used automatically for any task llmarkt didn't take
-   (e.g. llmarkt disabled or a submission error).
-
-```
- Rails app (task queue)  <──/api/tasks──>  worker  <──/api/chat──>  Ollama
-```
-
-Task API (all require `Authorization: Bearer <worker_api_token>`):
-
-| Endpoint | Purpose |
-|---|---|
-| `GET  /api/tasks/next` | Claim the next pending task (`204` when idle) |
-| `POST /api/tasks/:id/complete` | Submit `{ "responses": { "<key>": "<text>" } }` |
-| `POST /api/tasks/:id/fail` | Report failure `{ "error": "..." }` |
-
-Run the worker wherever Ollama is reachable (it uses only the Ruby stdlib):
-
-```bash
-export WORKER_API_TOKEN=your-shared-secret   # must match the app's worker_api_token credential
-export APP_URL=http://localhost:3000
-export OLLAMA_URL=http://localhost:11434
-ruby worker/worker.rb
-```
-
-See [worker/README.md](worker/README.md) for full configuration.
+The admin "debug curl" panels show the llmondemand `POST /jobs` request for a
+rewrite/translation, with the key left as `$LLMARKT_API_KEY`.
 
 Browse the queue at **`/admin/tasks`** — filter by status/kind, inspect a task's
 requests/responses, and retry failed tasks.
@@ -294,8 +220,6 @@ tuned specifically for English-to-Farsi (see the catalog's own comment in
 come back empty rather than erroring.
 
 ### Periodic work (RSS fetch + autopost)
-
-These need no Ollama access, so they stay in the app.
 
 **RSS fetch** can run on a per-feed hourly schedule, on demand, or both.
 
@@ -525,8 +449,8 @@ they live at the root of `admin.khabarestan.com` instead (`/login`,
 | `editor` | The editorial workflow: Dashboard, Articles, Rewrites, Translations, Task queue, Analytics, Telegram Posts (read-only log) |
 
 Editors are redirected away from infrastructure/config pages (Feeds, Telegram
-Channels, Ollama Servers, House Keeping, IP Geolocations, Users, Activity
-Log) — those stay admin-only. Manage accounts at `/admin/users` (admin-only):
+Channels, House Keeping, IP Geolocations, Users, Activity
+Log) — those stay admin-only, as does choosing a prompt's model. Manage accounts at `/admin/users` (admin-only):
 create an editor, change roles, reset passwords, or disable an account. A
 built-in safeguard blocks removing/demoting the last active admin so nobody
 can lock everyone out.
@@ -586,7 +510,7 @@ where those emails actually get sent.
 ### Who changed what
 
 Every edit to a Rewrite's or Translation's text (and to Articles, Feeds,
-Telegram Channels, Ollama Servers, and Users) is tracked via
+Telegram Channels, and Users) is tracked via
 [PaperTrail](https://github.com/paper-trail-gem/paper_trail): each Rewrite/
 Translation show page has an **Edit history** panel listing every past
 version with who made the change and the prior text; `/admin/activity_logs`
@@ -605,7 +529,7 @@ translations: word diffs of each manual change plus edit-approval proposals
 | `/admin/translations` | View/edit translations, post to Telegram, flag for manual edit, edit history |
 | `/admin/telegram_channels` | Manage channels on any Telegram-compatible provider (provider, API URL, token, enable, autopost) *(admin-only)* |
 | `/admin/telegram_posts` | Channel posts: **Scheduled** tab (each channel's queue in delivery order with estimated send windows) and **History** tab (posted/failed posts, filter by status/channel); click a post for details |
-| `/admin/ollama_servers` | Manage Ollama servers and their model lists (rewrite, translate, refine, analysis) *(admin-only)* |
+| `/admin/prompts` | Edit prompt wording (editors too, versioned) and pick each prompt's llmondemand model *(model: admin-only)* |
 | `/admin/tasks` | Task queue — status/kind filters, request/response inspector, retry |
 | `/admin/pending_edits` | Review queue for edits by editors flagged "Edits need approval" — diff, approve, reject (restricted editors see their own as **My Edits**) |
 | `/admin/skip_phrases` | Phrases (matched against entry title or URL, case-insensitive) that make feed ingestion skip an entry *(admin-only)* |
@@ -625,10 +549,8 @@ the scores never change the pipeline or autoposting.
   show/edit pages, and in the Telegram admin-bot notification.
 - Editable on the article page (**AI analysis** card). The card also has a
   **Re-analyze** button. Each split must add up to 100.
-- The prompt is the editable `analyze` prompt (`/admin/prompts`). It runs on
-  the first enabled server's **Analysis models** (set per server at
-  `/admin/ollama_servers`, like rewrite/translate/refine models). If no server
-  has one, it falls back to the first configured **rewrite** model.
+- The prompt is the editable `analyze` prompt (`/admin/prompts`), and it runs
+  on that prompt's model. Without one, new articles get no analysis.
 - To backfill existing articles, use **⚖ Analyze unanalyzed** on the articles
   page, the bulk **Analyze** action, or `bin/rails bbc:analyze`. This needs
   migration `20261015000001`.
@@ -637,25 +559,9 @@ the scores never change the pipeline or autoposting.
   `bin/rails bbc:reanalyze`. The tasks get priority -1, so new articles'
   work runs first. Articles whose analysis is already queued are skipped.
 
-### Per-prompt model (admin)
+### Model comparison
 
-On `/admin/prompts/:id/edit` an admin can set a **Model** for a prompt
-(editors see it but cannot change it). Blank means the model picked from the
-Ollama server settings, as before. Each request built from that prompt then
-carries its own `model`, which llmarkt and both workers (`worker/`,
-`worker-go/`) use for that request. The task's model becomes the first
-request's model. Only tasks created after the change are affected. A blank
-model is not prefilled on purpose: it keeps following the server settings,
-and the pages show what it currently resolves to ("Default: qwen3:14b
-(Local)"). The side-by-side comparison runs on an article always use the
-model picked there. Needs
-migration `20261209000001_add_llm_model_to_prompts`. Note: the Ollama worker's
-claim filter checks only the task's model, so a worker must also have any
-model set on a later prompt in the same task (e.g. `rewrite_title`).
-
-### Multi-server comparison
-
-Each article's show page has two collapsible panels — **Run Rewrites on Targets** and **Run Translations on Targets** — that display every enabled server and its configured models as checkboxes. Selecting multiple server/model combos and clicking submit creates one task per selection. All results appear on the same page so you can compare outputs and activate the best version for posting.
+Each article's show page has two collapsible panels — **Run Rewrites on Models** and **Run Translations on Models** — that list the models llmondemand offers as checkboxes. Selecting several and clicking submit creates one task per model (the prompts' own models are not used, and nothing is chained after them). All results appear on the same page so you can compare outputs and activate the best version for posting.
 
 ---
 
@@ -683,17 +589,13 @@ assert against `ActionMailer::Base.deliveries` instead of hitting the network.
 
 Every `rescue` in the app — not just exceptions that go unhandled — reports to
 [Sentry](https://sentry.io) via `Sentry.capture_exception`, in addition to
-whatever the site already did (log, retry, fall back). This covers both the
-Rails app and the standalone worker (`worker/worker.rb`).
+whatever the site already did (log, retry, fall back).
 
 1. Create a Sentry project and grab its DSN.
 2. Set the `sentry_dsn` credential (see `app/services/sentry_config.rb`).
-   For the worker, set `SENTRY_DSN` in
-   its own environment or `worker/.env` (see `worker/README.md`) — it does not
-   read Rails credentials.
 
 Without a DSN configured, `Sentry.init` is never called
-(`config/initializers/sentry.rb` / the worker's own inline check), and every
+(`config/initializers/sentry.rb`), and every
 `Sentry.capture_exception` call throughout the app is a documented no-op — the
 app behaves exactly as it did before Sentry was added.
 
@@ -721,7 +623,7 @@ docker run -d -p 80:80 \
 ```
 
 `RAILS_MASTER_KEY` is the only value the container needs. Everything else
-(`database_url`, `worker_api_token`, `admin_*`, …) comes from the encrypted
+(`database_url`, `admin_*`, `llmarkt_*`, …) comes from the encrypted
 credentials baked into the image. Run `bin/rails bbc:credentials` (with
 `RAILS_ENV=production`) to verify nothing is missing.
 
@@ -729,10 +631,8 @@ The `admin_*` credentials only matter on the very first
 boot — the entrypoint runs `db:seed`, which creates that one admin account if
 the `users` table is empty. After that, manage accounts at `/admin/users`.
 
-> The web container does **not** need to reach Ollama. Run the
-> [worker client](worker/README.md) separately (e.g. on the GPU host) with the
-> `WORKER_API_TOKEN` set to the app's `worker_api_token` credential and
-> `APP_URL` pointed at this app.
+> LLM work runs on llmondemand: the API service must be reachable from the
+> internet at `api_base_url` (or `app_base_url`) for its webhooks.
 
 ### Split domains (docker compose)
 
@@ -818,7 +718,7 @@ in again once after the switch. Domains in Caddy can be overridden with
 
 For Kamal deployments, see `.kamal/`. `RAILS_MASTER_KEY` is the only app
 secret wired into `config/deploy.yml` / `.kamal/secrets`. `database_url`,
-`worker_api_token` and the rest live in the encrypted credentials. A managed
+`llmarkt_api_key` and the rest live in the encrypted credentials. A managed
 Postgres just needs the `database_url` credential. To self-host Postgres on a
 server, see the commented `accessories: db:` block in `config/deploy.yml`.
 

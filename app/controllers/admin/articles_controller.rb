@@ -56,9 +56,11 @@ class Admin::ArticlesController < Admin::BaseController
 
   def show
     @rewrites       = @article.rewrites.where.not(llm_model: Article::ORIGINAL_REWRITE_MODEL)
-                                        .includes(:ollama_server).order(created_at: :desc)
-    @translations   = @article.translations.includes(:ollama_server).order(created_at: :desc)
-    @ollama_servers = OllamaServer.enabled.order(:name)
+                                        .order(created_at: :desc)
+    @translations   = @article.translations.order(created_at: :desc)
+    # Models for the side-by-side comparison panels: what llmondemand offers.
+    @comparison_models = LlmModels.available.map { |grid_model| grid_model[:name] }
+    @translate_prompt_model = Prompt.model_for(:translate)
     @telegram_channels = TelegramChannel.enabled.order(:name)
     @tag_suggestions = current_user.can_edit_tags? ? Tag.alphabetical.limit(1000) : Tag.none
 
@@ -96,21 +98,17 @@ class Admin::ArticlesController < Admin::BaseController
   end
 
   def rewrite
-    server, model = OllamaServer.pick(:rewrite)
-    return redirect_to(admin_article_path(@article), alert: "No Ollama servers with rewrite models configured.") unless server
-    Task.enqueue_rewrite(@article, server:, model:)
-    redirect_to admin_article_path(@article), notice: "Rewrite task created (#{server.name} / #{model})."
+    task = Task.enqueue_rewrite(@article)
+    redirect_to admin_article_path(@article), notice: "Rewrite task created (#{task.model})."
   end
 
   def multi_rewrite
     targets = Array(params[:targets]).reject(&:blank?)
     return redirect_to(admin_article_path(@article), alert: "Select at least one target.") if targets.empty?
 
-    targets.each do |target|
-      server_id_str, model = target.split("|", 2)
-      server = OllamaServer.find_by(id: server_id_str.to_i)
-      # The admin picked this model to compare it: don't let a prompt override replace it.
-      Task.enqueue_rewrite(@article, server:, model:, chain_translate: false, use_prompt_models: false)
+    targets.each do |model|
+      # The admin picked this model to compare it: don't let the prompt models replace it.
+      Task.enqueue_rewrite(@article, model:, chain_translate: false, use_prompt_models: false)
     end
     redirect_to admin_article_path(@article), notice: "#{targets.size} rewrite task(s) created."
   end
@@ -123,21 +121,15 @@ class Admin::ArticlesController < Admin::BaseController
       source  = "original article"
     end
 
-    server, model = OllamaServer.pick(:translate)
-    return redirect_to(admin_article_path(@article), alert: "No Ollama servers with translate models configured.") unless server
-
-    Task.enqueue_translate(rewrite, server:, model:)
-    redirect_to admin_article_path(@article), notice: "Translation task created from #{source} (#{server.name} / #{model})."
+    task = Task.enqueue_translate(rewrite)
+    redirect_to admin_article_path(@article), notice: "Translation task created from #{source} (#{task.model})."
   end
 
   def translate_original
     rewrite = @article.original_rewrite!
 
-    server, model = OllamaServer.pick(:translate)
-    return redirect_to(admin_article_path(@article), alert: "No Ollama servers with translate models configured.") unless server
-
-    Task.enqueue_translate(rewrite, server:, model:)
-    redirect_to admin_article_path(@article), notice: "Translation task created from original article (#{server.name} / #{model})."
+    task = Task.enqueue_translate(rewrite)
+    redirect_to admin_article_path(@article), notice: "Translation task created from original article (#{task.model})."
   end
 
   def multi_translate
@@ -155,27 +147,23 @@ class Admin::ArticlesController < Admin::BaseController
       end
     return redirect_to(admin_article_path(@article), alert: "No completed rewrite found.") unless rewrite
 
-    targets.each do |target|
-      server_id_str, model = target.split("|", 2)
-      server = OllamaServer.find_by(id: server_id_str.to_i)
-      # The admin picked this model to compare it: don't let a prompt override replace it.
-      Task.enqueue_translate(rewrite, server:, model:, chain_refine: false, use_prompt_models: false)
+    targets.each do |model|
+      # The admin picked this model to compare it: don't let the prompt model replace it.
+      Task.enqueue_translate(rewrite, model:, chain_refine: false, use_prompt_models: false)
     end
     redirect_to admin_article_path(@article), notice: "#{targets.size} translation task(s) created."
   end
 
   # Queue a rewrite task for every selected article, mirroring the single
-  # #rewrite action's server/model selection.
+  # #rewrite action.
   def bulk_rewrite
     article_ids = Array(params[:article_ids]).reject(&:blank?)
     return redirect_back(fallback_location: admin_articles_path, alert: "Select at least one article.") if article_ids.empty?
 
-    server, model = OllamaServer.pick(:rewrite)
-    return redirect_back(fallback_location: admin_articles_path, alert: "No Ollama servers with rewrite models configured.") unless server
-
-    Article.where(id: article_ids).find_each { |article| Task.enqueue_rewrite(article, server:, model:) }
+    rewrite_model = Prompt.model_for!(:rewrite)
+    Article.where(id: article_ids).find_each { |article| Task.enqueue_rewrite(article) }
     redirect_back fallback_location: admin_articles_path,
-                  notice: "Rewrite task created for #{article_ids.size} article(s) (#{server.name} / #{model})."
+                  notice: "Rewrite task created for #{article_ids.size} article(s) (#{rewrite_model})."
   end
 
   # Queue a translation task for every selected article, mirroring the single
@@ -185,25 +173,20 @@ class Admin::ArticlesController < Admin::BaseController
     article_ids = Array(params[:article_ids]).reject(&:blank?)
     return redirect_back(fallback_location: admin_articles_path, alert: "Select at least one article.") if article_ids.empty?
 
-    server, model = OllamaServer.pick(:translate)
-    return redirect_back(fallback_location: admin_articles_path, alert: "No Ollama servers with translate models configured.") unless server
-
+    translate_model = Prompt.model_for!(:translate)
     Article.where(id: article_ids).find_each do |article|
       rewrite = article.rewrites.completed.last || article.original_rewrite!
-      Task.enqueue_translate(rewrite, server:, model:)
+      Task.enqueue_translate(rewrite)
     end
     redirect_back fallback_location: admin_articles_path,
-                  notice: "Translation task created for #{article_ids.size} article(s) (#{server.name} / #{model})."
+                  notice: "Translation task created for #{article_ids.size} article(s) (#{translate_model})."
   end
 
   # Queue (or re-queue) the AI bias/fact analysis of the original article.
   def analyze
-    server, model = OllamaServer.pick_for_analysis
-    return redirect_back(fallback_location: admin_article_path(@article), alert: "No Ollama servers with analysis or rewrite models configured.") unless server
-
-    Task.enqueue_analyze(@article, server:, model:)
+    task = Task.enqueue_analyze(@article)
     redirect_back fallback_location: admin_article_path(@article),
-                  notice: "Analysis task created (#{server.name} / #{model})."
+                  notice: "Analysis task created (#{task.model})."
   end
 
   # Admin override of the AI analysis. Each split must sum to 100 (validated
@@ -271,16 +254,14 @@ class Admin::ArticlesController < Admin::BaseController
   end
 
   def enqueue_analysis_for(articles, notice_label:, priority: 0)
-    server, model = OllamaServer.pick_for_analysis
-    return redirect_back(fallback_location: admin_articles_path, alert: "No Ollama servers with analysis or rewrite models configured.") unless server
-
+    analyze_model = Prompt.model_for!(:analyze)
     enqueued_count = 0
     articles.find_each do |article|
-      Task.enqueue_analyze(article, server:, model:, priority:)
+      Task.enqueue_analyze(article, priority:)
       enqueued_count += 1
     end
     redirect_back fallback_location: admin_articles_path,
-                  notice: "Analysis task created for #{enqueued_count} #{notice_label} article(s) (#{server.name} / #{model})."
+                  notice: "Analysis task created for #{enqueued_count} #{notice_label} article(s) (#{analyze_model})."
   end
 
   # The queue Task driving each rewrite/translation on the show page, keyed by

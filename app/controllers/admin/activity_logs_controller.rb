@@ -1,6 +1,6 @@
 # System-wide "who did what" audit trail, backed by PaperTrail::Version —
 # every create/update/destroy on a tracked model (Articles, Rewrites,
-# Translations, Feeds, Telegram channels, Ollama servers, Users).
+# Translations, Feeds, Telegram channels, Users).
 class Admin::ActivityLogsController < Admin::BaseController
   before_action :require_admin!
   include Pagy::Method

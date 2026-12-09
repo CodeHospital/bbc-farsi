@@ -27,29 +27,46 @@ class Prompt < ApplicationRecord
                  .to_h
   end
 
-  # Which OllamaServer model type each prompt's tasks are normally picked with.
-  # tag/feature prompts are not tied to one type.
-  SERVER_MODEL_TYPES = {
-    "analyze" => :analyze, "rewrite_body" => :rewrite, "rewrite_title" => :rewrite,
-    "translate" => :translate, "refine_title" => :refine, "refine_body" => :refine
+  # Raised when a task is enqueued for a stage none of whose prompts has a
+  # model yet. Admin controllers turn it into a flash alert.
+  class ModelMissing < StandardError; end
+
+  # The prompts each task kind (Task::KINDS) is built from, in request order.
+  STAGE_PROMPT_KEYS = {
+    "analyze"   => %w[analyze],
+    "rewrite"   => %w[rewrite_body rewrite_title],
+    "translate" => %w[translate],
+    "refine"    => %w[refine_title refine_body],
+    "tag"       => %w[tag],
+    "feature"   => %w[feature]
   }.freeze
 
-  # [server, model] used when llm_model is blank, or nil when it can't be told
-  # (no server configured, or a prompt with no fixed model type).
-  def default_server_model
-    model_type = SERVER_MODEL_TYPES[key]
-    return unless model_type
-
-    server, model = model_type == :analyze ? OllamaServer.pick_for_analysis : OllamaServer.pick(model_type)
-    [ server, model ] if server
+  # The model a task of this stage runs on: the first of its prompts (in
+  # request order) that has one, or nil. Each request still uses its own
+  # prompt's model when that is set (see Task#apply_prompt_models).
+  def self.model_for(stage)
+    prompt_keys = STAGE_PROMPT_KEYS.fetch(stage.to_s)
+    models_by_key = where(key: prompt_keys).pluck(:key, :llm_model).to_h
+    models_by_key.values_at(*prompt_keys).compact_blank.first
   end
 
-  # Every model named in the Ollama server settings, for the admin model picker.
-  def self.known_models
-    OllamaServer.all.flat_map do |server|
-      server.rewrite_model_list + server.translate_model_list +
-        server.refine_model_list + server.analyze_model_list
-    end.concat(where.not(llm_model: nil).pluck(:llm_model)).uniq.sort
+  # The task kind this prompt belongs to, e.g. "rewrite" for rewrite_title.
+  def stage
+    STAGE_PROMPT_KEYS.find { |_stage, prompt_keys| prompt_keys.include?(key) }&.first
+  end
+
+  # The model this prompt's requests run on: its own, else its stage's.
+  def effective_llm_model
+    llm_model.presence || (stage && self.class.model_for(stage))
+  end
+
+  def self.model_for!(stage)
+    model_for(stage) || raise(ModelMissing, missing_model_message(stage))
+  end
+
+  def self.missing_model_message(stage)
+    prompt_names = where(key: STAGE_PROMPT_KEYS.fetch(stage.to_s)).pluck(:name)
+    "No model is set for the #{stage} prompt (#{prompt_names.to_sentence}). An admin can pick one under Prompts."
   end
 
   # Seed text/labels for the prompt slots the code actually uses. Safe to call

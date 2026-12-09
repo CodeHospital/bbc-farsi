@@ -71,6 +71,7 @@ Rails.application.routes.draw do
 
       resources :prompts, only: %i[index show edit update] do
         member { post :revert }
+        collection { post :refresh_models }
       end
 
       resources :translations, only: %i[index show edit update] do
@@ -130,10 +131,6 @@ Rails.application.routes.draw do
         end
       end
 
-      resources :ollama_servers, only: %i[index new create edit update destroy] do
-        member { patch :toggle }
-      end
-
       resources :tasks, only: %i[index show] do
         member do
           post  :retry
@@ -147,6 +144,7 @@ Rails.application.routes.draw do
 
       # Maintenance actions (queue cleanup, etc.).
       resource :housekeeping, only: :show, controller: :housekeeping do
+        post :resubmit_pending_tasks
         post :abort_pending_tasks
       end
 
@@ -174,18 +172,13 @@ Rails.application.routes.draw do
       get api_landing_path, to: "api_landing#show", as: :api_landing
     end
 
-    # Worker-facing task queue API (bearer-token protected).
     namespace :api do
-      get  "tasks/next",         to: "tasks#claim"
-      post "tasks/:id/complete", to: "tasks#complete"
-      post "tasks/:id/fail",     to: "tasks#mark_failed"
-
-      # Public webhook llmarkt (vibeearning) POSTs job results to. Auth is the
-      # signed token in the query string, not the worker bearer token.
+      # Public webhook llmondemand (llmarkt) POSTs job results to. Auth is the
+      # signed token in the query string.
       post "llm_callbacks",      to: "llm_callbacks#create"
 
       # Public webhook Telegram POSTs admin-bot button taps to. Auth is the
-      # X-Telegram-Bot-Api-Secret-Token header, not the worker bearer token.
+      # X-Telegram-Bot-Api-Secret-Token header.
       post "telegram_admin/webhook", to: "telegram_admin#webhook"
     end
   end

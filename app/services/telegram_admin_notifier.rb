@@ -95,24 +95,24 @@ class TelegramAdminNotifier
   # ── Individual actions (mirror the equivalent admin controller actions) ───
 
   def enqueue_rewrite(translation)
-    server, model = OllamaServer.pick(:rewrite)
-    return "No Ollama servers with rewrite models configured." unless server
+    return Prompt.missing_model_message(:rewrite) unless Prompt.model_for(:rewrite)
 
-    Task.enqueue_rewrite(translation.article, server:, model:)
-    "Rewrite queued (#{model})."
+    task = Task.enqueue_rewrite(translation.article)
+    "Rewrite queued (#{task.model})."
   end
 
   def enqueue_retranslate(translation)
-    Task.enqueue_translate(translation.rewrite, server: translation.ollama_server, model: translation.llm_model)
-    "Retranslation queued (#{translation.llm_model})."
+    return Prompt.missing_model_message(:translate) unless Prompt.model_for(:translate)
+
+    task = Task.enqueue_translate(translation.rewrite)
+    "Retranslation queued (#{task.model})."
   end
 
   def enqueue_refine(translation)
-    server, model = OllamaServer.pick(:refine)
-    return "No Ollama servers with refine models configured." unless server
+    return Prompt.missing_model_message(:refine) unless Prompt.model_for(:refine)
 
-    Task.enqueue_refine(translation, server:, model:)
-    "Refine queued (#{model})."
+    task = Task.enqueue_refine(translation)
+    "Refine queued (#{task.model})."
   end
 
   def post_to_channel(translation, channel_id, front: false)

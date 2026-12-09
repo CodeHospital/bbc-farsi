@@ -1,10 +1,10 @@
 # Configuration + helpers for the llmarkt (vibeearning) LLM Grid integration.
 #
-# llmarkt is the PRIMARY LLM execution backend: when a Task is enqueued it is
-# submitted to llmarkt over HTTP, and llmarkt calls back via a webhook when the
-# job finishes (see LlmarktClient / LlmarktSubmitter / Api::LlmCallbacksController).
-# The pull-based Ollama worker (worker/worker.rb) remains as a fallback for any
-# task that could not be submitted (it stays `pending` and the worker claims it).
+# llmarkt (llmondemand.com) is the only LLM execution backend: when a Task is
+# enqueued it is submitted to llmarkt over HTTP, and llmarkt calls back via a
+# webhook when the job finishes (see LlmarktClient / LlmarktSubmitter /
+# Api::LlmCallbacksController). A task that could not be submitted stays
+# `pending` and is resubmitted by the LlmTaskRecovery poller.
 #
 # Read from Rails credentials (see AppCredentials):
 #   llmarkt_api_url      e.g. https://llmarkt.codehospital.com/api/v1
@@ -31,13 +31,13 @@ module Llmarkt
   end
 
   # "family" lets the grid route to any compatible variant of the model name;
-  # "exact" requires the precise Ollama model name.
+  # "exact" requires the precise model name.
   def model_match
     AppCredentials.fetch(:llmarkt_model_match).presence || "family"
   end
 
   # The integration is usable only when all three required values are present.
-  # When false, submission is skipped and tasks fall through to the Ollama worker.
+  # When false, submission is skipped and tasks stay pending.
   def enabled?
     api_url.present? && api_key.present? && app_base_url.present?
   end

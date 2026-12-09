@@ -18,7 +18,7 @@
   <div class="mb-3">
     <%= f.label :role, class: "form-label" %>
     <%= f.select :role, User::ROLES, {}, class: "form-select" %>
-    <div class="form-text">Admins can manage feeds, channels, Ollama servers, users, and housekeeping. Editors get the editorial workflow (articles, rewrites, translations, tasks, analytics).</div>
+    <div class="form-text">Admins can manage feeds, channels, prompt models, users, and housekeeping. Editors get the editorial workflow (articles, rewrites, translations, tasks, analytics).</div>
   </div>
   <div class="form-check mb-3">
     <%= f.check_box :requires_edit_approval, class: "form-check-input" %>

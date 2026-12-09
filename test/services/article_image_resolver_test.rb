@@ -92,7 +92,7 @@ class ArticleImageResolverTest < ActiveSupport::TestCase
     entries = [ { title: "Story", url: "https://www.bbc.co.uk/news/img-1", description: "d",
                   published_at: Time.current, image_url: FEED_IMAGE_URL, status: "pending" } ]
     BbcFeedFetcher.stub(:new, Struct.new(:entries) { def fetch(_feed) = entries }.new(entries)) do
-      FeedIngestor.ingest_feed(feed, BbcFeedFetcher.new, nil, nil)
+      FeedIngestor.ingest_feed(feed, BbcFeedFetcher.new)
     end
     article = Article.find_by!(url: "https://www.bbc.co.uk/news/img-1")
     assert_equal FEED_IMAGE_URL, article.image_url

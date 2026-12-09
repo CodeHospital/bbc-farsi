@@ -1,5 +1,5 @@
 # Builds the LLM chat requests for rewriting an article and post-processes the
-# worker's response. No longer calls Ollama directly — the worker client does.
+# worker's response. The LLM calls run on llmondemand (see LlmarktSubmitter).
 # Prompt text is DB-backed (see Prompt) so admins/editors can edit it; each
 # request always uses the current version, and embeds its prompt_version_id
 # so Task can record which version produced the result.
@@ -40,12 +40,11 @@ class ArticleRewriter
     }
   end
 
-  def self.debug_curl(article, server: nil, model:)
-    OllamaClient.curl_command(
+  def self.debug_curl(article, model:)
+    LlmJobCurl.command(
       model:,
       system_prompt: Prompt.content_for("rewrite_body"),
-      user_text:     "Title: #{article.title}\n\n#{article.description}",
-      url:           server&.url
+      user_text:     "Title: #{article.title}\n\n#{article.description}"
     )
   end
 end

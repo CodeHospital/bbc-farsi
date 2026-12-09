@@ -3,7 +3,6 @@ class Translation < ApplicationRecord
 
   belongs_to :article
   belongs_to :rewrite
-  belongs_to :ollama_server, optional: true
   has_many :telegram_posts, dependent: :destroy
   has_many :telegram_admin_notifications, dependent: :destroy
   has_many :tasks, as: :target

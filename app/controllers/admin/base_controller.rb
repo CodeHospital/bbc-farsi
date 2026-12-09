@@ -6,6 +6,11 @@ class Admin::BaseController < ApplicationController
 
   before_action :require_login
 
+  # Enqueueing LLM work for a stage whose prompts have no model yet.
+  rescue_from Prompt::ModelMissing do |error|
+    redirect_back fallback_location: admin_prompts_path, alert: error.message
+  end
+
   private
 
   def require_login

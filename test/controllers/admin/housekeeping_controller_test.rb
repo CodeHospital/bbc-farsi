@@ -73,4 +73,25 @@ class Admin::HousekeepingControllerTest < ActionDispatch::IntegrationTest
 
     Task.create!(kind:, status:, target:, model: "qwen3:14b")
   end
+
+  test "resubmit_pending_tasks submits every pending task to llmondemand" do
+    log_in_as
+    task = Task.enqueue_rewrite(create_article)
+    submitted_task_ids = []
+
+    stub_llmarkt_config
+    LlmarktSubmitter.stub(:submit_task, ->(pending_task) { submitted_task_ids << pending_task.id; true }) do
+      post resubmit_pending_tasks_admin_housekeeping_path
+    end
+    restore_llmarkt_config
+
+    assert_equal [ task.id ], submitted_task_ids
+    assert_equal "Submitted 1 pending task(s) to llmondemand.", flash[:notice]
+  end
+
+  test "resubmit_pending_tasks explains when llmondemand is not configured" do
+    log_in_as
+    post resubmit_pending_tasks_admin_housekeeping_path
+    assert_match "not configured", flash[:alert]
+  end
 end

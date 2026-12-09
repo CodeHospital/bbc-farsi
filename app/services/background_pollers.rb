@@ -39,7 +39,14 @@ module BackgroundPollers
     Poller.new(name: "StoryPictureScheduler", interval: 2.minutes, sweep: -> { StoryPicture.generate_pending }),
 
     # Makes the daily story videos at the time set in the admin.
-    Poller.new(name: "StoryAnimationScheduler", interval: 5.minutes, sweep: -> { StoryAnimationMaker.run_due })
+    Poller.new(name: "StoryAnimationScheduler", interval: 5.minutes, sweep: -> { StoryAnimationMaker.run_due }),
+
+    # Resubmits LLM tasks to llmondemand whose job went stale or whose
+    # submission failed (there is no other backend to pick them up).
+    Poller.new(name: "LlmTaskRecovery", interval: 5.minutes, sweep: -> {
+      Task.reclaim_stale!
+      Task.resubmit_pending!
+    })
   ].freeze
 
   # A poller counts as stalled once it has missed this many intervals.

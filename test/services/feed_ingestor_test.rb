@@ -3,8 +3,16 @@ require "test_helper"
 class FeedIngestorTest < ActiveSupport::TestCase
   setup do
     @feed   = create_feed(enabled: true)
-    @server = OllamaServer.create!(name: "Local", url: "http://localhost:11434",
-                                   rewrite_models: "qwen3:14b", translate_models: "aya-expanse:32b")
+  end
+
+  test "skips the analysis when the analyze prompt has no model, still rewrites" do
+    assign_prompt_models!(analyze: nil)
+    new_articles = [ { title: "Story A", url: "https://bbc.co.uk/news/no-analysis", description: "d", published_at: Time.current, status: "pending" } ]
+
+    stub_fetcher(returns: new_articles) { FeedIngestor.run }
+
+    assert_equal %w[rewrite], Task.order(:id).last(1).map(&:kind)
+    assert_equal 1, Task.count
   end
 
   test "creates articles and an analyze + rewrite Task per new article" do
@@ -23,8 +31,8 @@ class FeedIngestorTest < ActiveSupport::TestCase
     assert_equal %w[pending pending], Article.order(:id).last(2).map(&:analysis_status)
   end
 
-  test "analyze tasks use the configured analysis model, rewrites keep the rewrite model" do
-    @server.update!(analyze_models: "gemma3:27b")
+  test "analyze tasks use the analyze prompt's model, rewrites the rewrite prompts' model" do
+    assign_prompt_models!(analyze: "gemma3:27b")
     new_articles = [ { title: "Story A", url: "https://bbc.co.uk/news/analysis-a", description: "d", published_at: Time.current, status: "pending" } ]
 
     stub_fetcher(returns: new_articles) { FeedIngestor.run }
@@ -164,8 +172,8 @@ class FeedIngestorTest < ActiveSupport::TestCase
     assert_equal [ il_feed.id ], seen_feed_ids
   end
 
-  test "still ingests articles when no Ollama server is configured (no task)" do
-    OllamaServer.delete_all
+  test "still ingests articles when the rewrite prompts have no model (no task)" do
+    assign_prompt_models!(rewrite: nil)
     new_articles = [ { title: "Story A", url: "https://bbc.co.uk/news/a", description: "d", published_at: Time.current, status: "pending" } ]
 
     stub_fetcher(returns: new_articles) do

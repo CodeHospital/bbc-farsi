@@ -48,10 +48,33 @@ module ActiveSupport
     # db/seeds.rb. Idempotent, so safe to run before every test.
     setup { Prompt.seed_defaults! }
 
+    # Every stage needs a prompt model to enqueue work (Prompt.model_for);
+    # production gets them from the admin. Tests that need a stage without a
+    # model clear it with assign_prompt_models!(rewrite: nil).
+    DEFAULT_TEST_PROMPT_MODELS = {
+      analyze: "qwen3:14b", rewrite: "qwen3:14b", translate: "aya-expanse:32b",
+      refine: "qwen3:14b", tag: "qwen3:14b", feature: "qwen3:14b"
+    }.freeze
+    setup { assign_prompt_models!(DEFAULT_TEST_PROMPT_MODELS) }
+
     # Feed ingestion reads its skip phrases from the DB (see SkipPhrase).
     setup { SkipPhrase.seed_defaults! }
 
     # ── Fixture helpers ──────────────────────────────────────────────────────
+
+    # Sets the model of every prompt of each given stage, e.g.
+    # assign_prompt_models!(rewrite: "llama3:70b", analyze: nil).
+    def assign_prompt_models!(models_by_stage)
+      models_by_stage.each do |stage, model|
+        Prompt.where(key: Prompt::STAGE_PROMPT_KEYS.fetch(stage.to_s)).update_all(llm_model: model)
+      end
+    end
+
+    # What llmarkt submission does to the next pending task (highest priority
+    # first): mark it claimed. Llmarkt is off in tests, so tasks stay pending.
+    def claim_next_pending_task
+      Task.pending.by_priority.first&.tap(&:mark_claimed!)
+    end
 
     def build_feed(attrs = {})
       # unique URL per call so tests that create multiple feeds don't collide
@@ -205,6 +228,10 @@ module ActiveSupport
         @llmarkt_config_originals[name] ||= Llmarkt.method(name)
         Llmarkt.define_singleton_method(name) { value }
       end
+      # Pages with a model picker ask llmondemand for its models; answer with
+      # none unless the test stubs LlmModels or this request itself.
+      stub_request(:get, "#{Llmarkt.api_url}/models")
+        .to_return(status: 200, body: "[]", headers: { "Content-Type" => "application/json" })
     end
 
     def restore_llmarkt_config

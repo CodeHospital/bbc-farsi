@@ -1,5 +1,5 @@
 # Builds the LLM chat requests for refining an existing Persian translation and
-# post-processes the worker's responses. No longer calls Ollama directly.
+# post-processes the worker's responses. The LLM calls run on llmondemand (see LlmarktSubmitter).
 # Prompt text is DB-backed (see Prompt) so admins/editors can edit it; each
 # request always uses the current version, and embeds its prompt_version_id
 # so Task can record which version produced the result.
@@ -36,21 +36,19 @@ class TranslationRefiner
     }
   end
 
-  def self.debug_curl_title(translation, server: nil, model:)
-    OllamaClient.curl_command(
+  def self.debug_curl_title(translation, model:)
+    LlmJobCurl.command(
       model:,
       system_prompt: Prompt.content_for("refine_title"),
-      user_text:     "Title: #{translation.translated_title}\n\nBody: #{translation.translated_body}",
-      url:           server&.url
+      user_text:     "Title: #{translation.translated_title}\n\nBody: #{translation.translated_body}"
     )
   end
 
-  def self.debug_curl_body(translation, server: nil, model:)
-    OllamaClient.curl_command(
+  def self.debug_curl_body(translation, model:)
+    LlmJobCurl.command(
       model:,
       system_prompt: Prompt.content_for("refine_body"),
-      user_text:     "Title: #{translation.translated_title}\n\nBody: #{translation.translated_body}",
-      url:           server&.url
+      user_text:     "Title: #{translation.translated_title}\n\nBody: #{translation.translated_body}"
     )
   end
 end

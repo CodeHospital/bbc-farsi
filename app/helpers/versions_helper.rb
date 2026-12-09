@@ -19,7 +19,6 @@ module VersionsHelper
     when "Article"         then admin_article_path(version.item)
     when "Feed"             then edit_admin_feed_path(version.item)
     when "TelegramChannel" then edit_admin_telegram_channel_path(version.item)
-    when "OllamaServer"    then edit_admin_ollama_server_path(version.item)
     when "User"            then edit_admin_user_path(version.item)
     when "PendingEdit"     then admin_pending_edit_path(version.item)
     when "SkipPhrase"      then admin_skip_phrases_path

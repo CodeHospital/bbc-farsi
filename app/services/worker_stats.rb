@@ -60,8 +60,8 @@ module WorkerStats
       end,
       pending_tasks_by_model: Task.pending.group(:model).count.sort_by { |_model, pending_count| -pending_count }.to_h,
       stale_claims:           Task.stale.count,
-      in_flight_tasks:        Task.where(status: "claimed").includes(:ollama_server).order(:claimed_at).limit(RECENT_LIMIT).map { |task| task_row(task, now:) },
-      recent_failed_tasks:    Task.where(status: "failed").includes(:ollama_server).order(updated_at: :desc).limit(RECENT_LIMIT).map { |task| task_row(task, now:) },
+      in_flight_tasks:        Task.where(status: "claimed").order(:claimed_at).limit(RECENT_LIMIT).map { |task| task_row(task, now:) },
+      recent_failed_tasks:    Task.where(status: "failed").order(updated_at: :desc).limit(RECENT_LIMIT).map { |task| task_row(task, now:) },
       telegram_post_errors:   TelegramPost.where(status: "error").includes(:telegram_channel).order(updated_at: :desc).limit(RECENT_LIMIT).map do |telegram_post|
         { id: telegram_post.id, channel: telegram_post.telegram_channel.name, error_message: telegram_post.error_message, updated_at: telegram_post.updated_at }
       end
@@ -73,7 +73,6 @@ module WorkerStats
       id:            task.id,
       kind:          task.kind,
       model:         task.model,
-      server:        task.ollama_server&.name,
       attempts:      task.attempts,
       claimed_at:    task.claimed_at,
       claimed_for_seconds: (task.claimed_at && (now - task.claimed_at).to_i),

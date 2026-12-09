@@ -5,10 +5,6 @@ class LlmarktSubmitterTest < ActiveSupport::TestCase
     stub_llmarkt_config
 
     @article = create_article
-    @server  = OllamaServer.create!(
-      name: "Local", url: "http://localhost:11434",
-      rewrite_models: "qwen3:14b", translate_models: "aya-expanse:32b", refine_models: "qwen3:14b"
-    )
   end
 
   teardown { restore_llmarkt_config }
@@ -213,7 +209,7 @@ class LlmarktSubmitterTest < ActiveSupport::TestCase
   def build_pending_rewrite_task
     with_llmarkt_disabled do
       Task.create!(
-        kind: "rewrite", model: "qwen3:14b", ollama_server: @server,
+        kind: "rewrite", model: "qwen3:14b",
         target: @article.rewrites.create!(llm_model: "qwen3:14b", status: "pending"),
         requests: ArticleRewriter.requests(@article), chain_translate: false
       )

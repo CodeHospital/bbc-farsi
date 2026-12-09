@@ -20,13 +20,7 @@
       <tr>
         <td><code><%= prompt.key %></code></td>
         <td><%= link_to prompt.name, admin_prompt_path(prompt) %></td>
-        <td>
-          <% if prompt.llm_model.present? %>
-            <code><%= prompt.llm_model %></code>
-          <% else %>
-            <span class="text-muted small"><%= prompt_default_model_label(prompt) %></span>
-          <% end %>
-        </td>
+        <td><%= prompt_model_summary(prompt) %></td>
         <td data-sort-value="<%= prompt.current_prompt_version&.number || 0 %>">
           <% if prompt.current_prompt_version %>
             <span class="badge bg-secondary">v<%= prompt.current_prompt_version.number %></span>

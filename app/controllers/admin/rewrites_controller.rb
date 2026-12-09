@@ -45,12 +45,8 @@ class Admin::RewritesController < Admin::BaseController
   end
 
   def rerun
-    Task.enqueue_rewrite(
-      @rewrite.article,
-      server: @rewrite.ollama_server,
-      model:  @rewrite.llm_model
-    )
-    redirect_to admin_article_path(@rewrite.article), notice: "Rewrite task re-created (#{@rewrite.llm_model})."
+    task = Task.enqueue_rewrite(@rewrite.article)
+    redirect_to admin_article_path(@rewrite.article), notice: "Rewrite task re-created (#{task.model})."
   end
 
   def activate
@@ -58,14 +54,14 @@ class Admin::RewritesController < Admin::BaseController
     redirect_to admin_article_path(@rewrite.article), notice: "Rewrite ##{@rewrite.id} set as active."
   end
 
-  # Re-queue a rewrite task for every selected rewrite, reusing each one's
-  # own server/model — same as the single #rerun action.
+  # Re-queue a rewrite task for every selected rewrite, on the rewrite
+  # prompts' current models — same as the single #rerun action.
   def bulk_rerun
     rewrite_ids = Array(params[:rewrite_ids]).reject(&:blank?)
     return redirect_back(fallback_location: admin_rewrites_path, alert: "Select at least one rewrite.") if rewrite_ids.empty?
 
     Rewrite.where(id: rewrite_ids).find_each do |rewrite|
-      Task.enqueue_rewrite(rewrite.article, server: rewrite.ollama_server, model: rewrite.llm_model)
+      Task.enqueue_rewrite(rewrite.article)
     end
     redirect_back fallback_location: admin_rewrites_path, notice: "Rerun queued for #{rewrite_ids.size} rewrite(s)."
   end

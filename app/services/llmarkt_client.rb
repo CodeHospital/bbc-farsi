@@ -7,9 +7,10 @@
 #   PATCH {api_url}/jobs/{id}/priority   Bump/lower a still-pending job's priority
 #                                        by a signed delta.
 #   POST  {api_url}/jobs/{id}/retry      Requeue a failed job in place (same job_id).
+#   GET   {api_url}/models               The models the grid currently offers.
 #
-# Raises LlmarktClient::Error on any non-success response or transport failure so
-# the caller can fall back to the Ollama worker / local-only behavior.
+# Raises LlmarktClient::Error on any non-success response or transport failure;
+# the caller leaves the task pending to be resubmitted later.
 class LlmarktClient
   class Error < StandardError; end
 
@@ -75,6 +76,18 @@ class LlmarktClient
     )
 
     parse_response(response, "POST /jobs/#{job_id}/retry")
+  rescue HTTParty::Error, SocketError, Timeout::Error, Errno::ECONNREFUSED, JSON::ParserError => e
+    Sentry.capture_exception(e)
+    raise Error, "llmarkt request error: #{e.class}: #{e.message}"
+  end
+
+  # The grid's models, e.g. [{ "name" => "qwen3:14b", "display_name" => "Qwen3 14B",
+  # "worker_count" => 3, ... }]. See LlmModels for the cached version.
+  def self.list_models
+    raise Error, "llmarkt is not configured" unless Llmarkt.enabled?
+
+    response = get("#{Llmarkt.api_url}/models", headers: auth_headers, timeout: 15)
+    Array(parse_response(response, "GET /models"))
   rescue HTTParty::Error, SocketError, Timeout::Error, Errno::ECONNREFUSED, JSON::ParserError => e
     Sentry.capture_exception(e)
     raise Error, "llmarkt request error: #{e.class}: #{e.message}"

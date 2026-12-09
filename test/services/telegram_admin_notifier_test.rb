@@ -92,7 +92,6 @@ class TelegramAdminNotifierTest < ActiveSupport::TestCase
   end
 
   test "handle_callback rewrite enqueues a rewrite task and records the action" do
-    create_rewrite_server
     translation  = create_translation
     notification = create_notification(translation)
 
@@ -108,7 +107,8 @@ class TelegramAdminNotifierTest < ActiveSupport::TestCase
     assert_equal "editor1",  notification.actioned_by
   end
 
-  test "handle_callback rewrite without a configured server reports failure and does not enqueue" do
+  test "handle_callback rewrite without a rewrite prompt model reports failure and does not enqueue" do
+    assign_prompt_models!(rewrite: nil)
     translation = create_translation
     create_notification(translation)
 
@@ -118,7 +118,7 @@ class TelegramAdminNotifierTest < ActiveSupport::TestCase
       end
     end
 
-    assert_includes @answered[:text], "No Ollama servers"
+    assert_includes @answered[:text], "No model is set for the rewrite prompt"
   end
 
   test "handle_callback retranslate enqueues a translate task" do
@@ -134,8 +134,7 @@ class TelegramAdminNotifierTest < ActiveSupport::TestCase
     assert_includes @answered[:text], "Retranslation queued"
   end
 
-  test "handle_callback refine enqueues a refine task when a server is configured" do
-    OllamaServer.create!(name: "Local", url: "http://localhost:11434", refine_models: "qwen3:14b")
+  test "handle_callback refine enqueues a refine task when the refine prompts have a model" do
     translation = create_translation
     create_notification(translation)
 
@@ -344,10 +343,6 @@ class TelegramAdminNotifierTest < ActiveSupport::TestCase
     fake_bot.define_singleton_method(:api) { fake_api }
 
     [ fake_bot, sent, edited, answered ]
-  end
-
-  def create_rewrite_server
-    OllamaServer.create!(name: "Local", url: "http://localhost:11434", rewrite_models: "qwen3:14b")
   end
 
   def create_notification(translation, message_id: 555, chat_id: "12345")

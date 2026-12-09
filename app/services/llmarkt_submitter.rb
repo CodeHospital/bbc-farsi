@@ -13,9 +13,9 @@
 # Each submitted job carries a signed webhook URL encoding (task_id, request key),
 # so the callback knows exactly which task/step it belongs to with no DB mapping.
 class LlmarktSubmitter
-  # Submit the first request of a freshly-enqueued pending task. Returns true on
-  # success. On any failure the task is left `pending` so the Ollama worker can
-  # claim it as a fallback. No-op (returns false) when llmarkt is not configured.
+  # Submit the first request of a pending task. Returns true on success. On any
+  # failure the task is left `pending` for Task.resubmit_pending! to try again.
+  # No-op (returns false) when llmarkt is not configured.
   def self.submit_task(task)
     return false unless Llmarkt.enabled?
     return false if Array(task.requests).empty?
@@ -32,7 +32,7 @@ class LlmarktSubmitter
   rescue StandardError => e
     Rails.logger.error("LlmarktSubmitter#submit_task task=#{task.id}: #{e.class}: #{e.message}")
     Sentry.capture_exception(e)
-    # Roll back to pending so the worker fallback can run this task.
+    # Roll back to pending so Task.resubmit_pending! can try again.
     begin
       task.requeue!
     rescue StandardError => rollback_error
@@ -71,8 +71,8 @@ class LlmarktSubmitter
   # key, AND (C-4) by ignoring any callback whose job_id doesn't match the
   # task's current external_job_id — this is what makes a late webhook for a
   # job that was already stale-reclaimed (and so had its job_id cleared, or
-  # replaced by a fresh submission) harmless instead of corrupting a task the
-  # Ollama worker has since taken over. Runs under task.with_lock so a
+  # replaced by a fresh submission) harmless instead of corrupting a task that
+  # has since been resubmitted. Runs under task.with_lock so a
   # concurrent duplicate delivery can't interleave with itself.
   def self.handle_callback(task, key, output, job_id: nil)
     task.with_lock do
@@ -133,8 +133,8 @@ class LlmarktSubmitter
   end
 
   # Best-effort retry of a failed task's job on llmarkt, in place (same job_id).
-  # Called from Task#retry!. Returns true on success; the caller falls back to
-  # the plain local requeue (Ollama worker fallback) when this returns false.
+  # Called from Task#retry!. Returns true on success; the caller resubmits the
+  # task as a new job when this returns false.
   def self.retry_task(task)
     return false unless Llmarkt.enabled?
     return false if task.external_job_id.blank?

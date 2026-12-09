@@ -9,8 +9,13 @@
     <p class="mb-3">
       There <%= @pending_task_count == 1 ? "is" : "are" %>
       <strong><%= @pending_task_count %></strong>
-      pending <%= "task".pluralize(@pending_task_count) %> waiting to be claimed by a worker.
+      pending <%= "task".pluralize(@pending_task_count) %> not yet accepted by llmondemand.
+      The recovery poller resubmits them every few minutes; you can also do it now.
     </p>
+    <%= button_to resubmit_pending_tasks_admin_housekeeping_path, method: :post,
+          class: "btn btn-primary mb-3", disabled: @pending_task_count.zero? do %>
+      <i class="bi bi-arrow-repeat"></i> Resubmit pending tasks now
+    <% end %>
     <p class="text-muted small mb-3">
       Aborting marks every pending task as <em>failed</em> ("<%= Task::ABORT_MESSAGE %>") and stops its
       rewrite/translation target. Nothing is deleted — you can re-queue any aborted task from the

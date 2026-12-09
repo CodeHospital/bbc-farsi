@@ -12,7 +12,7 @@ class Admin::TasksController < Admin::BaseController
   }.freeze
 
   def index
-    tasks = Task.includes(:target, :ollama_server).order(sort_clause)
+    tasks = Task.includes(:target).order(sort_clause)
     tasks = tasks.where(status: params[:status]) if params[:status].present?
     tasks = tasks.where(kind: params[:kind])     if params[:kind].present?
     tasks = filter_by_article_text(tasks, params[:q]) if params[:q].present?
@@ -82,7 +82,7 @@ class Admin::TasksController < Admin::BaseController
 
   private
 
-  def set_task = @task = Task.includes(:target, :ollama_server).find(params[:id])
+  def set_task = @task = Task.includes(:target).find(params[:id])
 
   # Default: priority DESC (highest first), tiebroken by newest.
   # Any explicit sort param overrides, with priority as a secondary tiebreaker.

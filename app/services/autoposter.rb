@@ -14,8 +14,8 @@
 # (Feed#autopost_channels — deliberately a second gate, so a channel's
 # autoposting can be paused without editing every feed pointed at it).
 #
-# There's no in-app job queue (background work runs through the external
-# Ollama worker / cron, see Gemfile), so delivery is just: on each
+# There's no in-app job queue (background work runs through BackgroundPollers
+# or cron, see Gemfile), so delivery is just: on each
 # `bbc:autopost` cron tick (every 5 minutes), send at most one due post per
 # enabled channel, gated on how long it's been since that channel's last
 # `posted_at`. Anything not due yet stays queued (`TelegramPost` status

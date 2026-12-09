@@ -46,3 +46,4 @@ Thumbs.db
 db/sessions/*
 .playwright-mcp/
 worker-go
+worker

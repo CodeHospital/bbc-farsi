@@ -2,7 +2,7 @@
 #
 #   app_base_url    https://www.khabarestan.com     public portal (also mail domain)
 #   admin_base_url  https://admin.khabarestan.com   admin UI — setting it turns the split on
-#   api_base_url    https://api.khabarestan.com     worker API + webhooks (optional)
+#   api_base_url    https://api.khabarestan.com     llmarkt + Telegram webhooks (optional)
 #   worker_base_url https://worker.khabarestan.com  poller status page (optional)
 #   short_base_url  https://l.khabarestan.com       short story links (optional)
 #

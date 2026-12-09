@@ -1,10 +1,12 @@
-# Periodic, Ollama-free work that used to run on the Solid Queue cron schedule.
-# Now driven by an external scheduler (e.g. system cron) calling these tasks.
+# Periodic work that used to run on the Solid Queue cron schedule. The
+# worker role's BackgroundPollers run most of it; these tasks run it by hand
+# or from an external scheduler (e.g. system cron).
 #
-#   bin/rails bbc:fetch            # pull every enabled RSS feed now
-#   bin/rails bbc:fetch_scheduled  # pull only feeds scheduled for this hour
-#   bin/rails bbc:autopost         # post active translations to autopost channels
-#   bin/rails bbc:reclaim_stale    # return timed-out claimed tasks to the queue
+#   bin/rails bbc:fetch             # pull every enabled RSS feed now
+#   bin/rails bbc:fetch_scheduled   # pull only feeds scheduled for this hour
+#   bin/rails bbc:autopost          # post active translations to autopost channels
+#   bin/rails bbc:reclaim_stale     # resubmit LLM tasks whose llmondemand job went stale
+#   bin/rails bbc:resubmit_pending  # submit LLM tasks still waiting to reach llmondemand
 #
 # Example crontab:
 #   0    * * * *  cd /path/to/app && bin/rails bbc:fetch_scheduled >> log/cron.log 2>&1
@@ -53,10 +55,18 @@ namespace :bbc do
     puts "Posted #{count} translation(s)."
   end
 
-  desc "Return claimed tasks that have been stuck longer than Task::STALE_AFTER to pending"
+  desc "Resubmit claimed tasks whose llmondemand job has been silent longer than Task::STALE_AFTER"
   task reclaim_stale: :environment do
     count = Task.reclaim_stale!
-    puts "Reclaimed #{count} stale task(s)."
+    puts "Resubmitted #{count} stale task(s)."
+  end
+
+  desc "Submit every pending task to llmondemand (ones whose submission failed earlier)"
+  task resubmit_pending: :environment do
+    abort "llmondemand (llmarkt) is not configured — see bin/rails bbc:credentials." unless Llmarkt.enabled?
+
+    count = Task.resubmit_pending!(older_than: 0.seconds)
+    puts "Submitted #{count} pending task(s)."
   end
 
   desc "Enqueue an AI task to pick the homepage featured stories"
@@ -67,12 +77,10 @@ namespace :bbc do
       next
     end
 
-    server, model = OllamaServer.pick(:refine)
-    server, model = OllamaServer.pick(:translate) unless server
-    abort "No Ollama servers with refine/translate models configured." unless server
+    abort Prompt.missing_model_message(:feature) unless Prompt.model_for(:feature)
 
-    Task.enqueue_feature(candidates, server:, model:)
-    puts "Enqueued feature task (#{server.name} / #{model}) over #{candidates.size} candidate(s)."
+    task = Task.enqueue_feature(candidates)
+    puts "Enqueued feature task (#{task.model}) over #{candidates.size} candidate(s)."
   end
 
   desc "Backfill slug columns for existing translations and articles (run once after the slug migration)"
@@ -97,10 +105,10 @@ namespace :bbc do
 
   desc "List which app credentials are set or missing (names only — values are never printed)"
   task credentials: :environment do
-    required = %i[admin_username admin_password admin_email worker_api_token]
+    required = %i[admin_username admin_password admin_email]
     required << :database_url if Rails.env.production?
     optional = %i[app_base_url llmarkt_api_url llmarkt_api_key llmarkt_model_match resend_api_key sender_email
-                  sentry_dsn telegram_admin_bot_token telegram_admin_chat_id telegram_admin_webhook_secret ollama_url
+                  sentry_dsn telegram_admin_bot_token telegram_admin_chat_id telegram_admin_webhook_secret
                   contact_email ip_location_api_url legacy_api_on_public rails_log_level rails_max_threads]
 
     missing_required = required.reject { |key| AppCredentials.fetch(key).present? }
@@ -118,28 +126,28 @@ namespace :bbc do
       next
     end
 
-    server, model = OllamaServer.pick_for_analysis
-    abort "No Ollama servers with analysis or rewrite models configured." unless server
+    analyze_model = Prompt.model_for(:analyze)
+    abort Prompt.missing_model_message(:analyze) unless analyze_model
 
     enqueued_count = 0
     candidates.find_each do |article|
-      Task.enqueue_analyze(article, server:, model:)
+      Task.enqueue_analyze(article)
       enqueued_count += 1
     end
-    puts "Enqueued #{enqueued_count} analyze task(s) (#{server.name} / #{model})."
+    puts "Enqueued #{enqueued_count} analyze task(s) (#{analyze_model})."
   end
 
   desc "Enqueue a fresh AI bias/fact analysis for every non-archived article (low priority, skips already-queued ones)"
   task reanalyze: :environment do
-    server, model = OllamaServer.pick_for_analysis
-    abort "No Ollama servers with analysis or rewrite models configured." unless server
+    analyze_model = Prompt.model_for(:analyze)
+    abort Prompt.missing_model_message(:analyze) unless analyze_model
 
     enqueued_count = 0
     ArticleAnalyzer.reanalysis_candidates.find_each do |article|
-      Task.enqueue_analyze(article, server:, model:, priority: ArticleAnalyzer::REANALYSIS_PRIORITY)
+      Task.enqueue_analyze(article, priority: ArticleAnalyzer::REANALYSIS_PRIORITY)
       enqueued_count += 1
     end
-    puts "Enqueued #{enqueued_count} reanalyze task(s) (#{server.name} / #{model}, priority #{ArticleAnalyzer::REANALYSIS_PRIORITY})."
+    puts "Enqueued #{enqueued_count} reanalyze task(s) (#{analyze_model}, priority #{ArticleAnalyzer::REANALYSIS_PRIORITY})."
   end
 
   desc "Enqueue AI tag-generation tasks for translated articles that have no tags yet"
@@ -150,12 +158,11 @@ namespace :bbc do
       next
     end
 
-    server, model = OllamaServer.pick(:refine)
-    server, model = OllamaServer.pick(:translate) unless server
-    abort "No Ollama servers with refine/translate models configured." unless server
+    tag_model = Prompt.model_for(:tag)
+    abort Prompt.missing_model_message(:tag) unless tag_model
 
-    candidates.each { |translation| Task.enqueue_tag(translation, server:, model:) }
-    puts "Enqueued #{candidates.size} tag task(s) (#{server.name} / #{model})."
+    candidates.each { |translation| Task.enqueue_tag(translation) }
+    puts "Enqueued #{candidates.size} tag task(s) (#{tag_model})."
   end
 
   desc "One-off: give articles created before feed tags existed their feed's tag"

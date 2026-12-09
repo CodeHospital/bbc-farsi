@@ -6,7 +6,7 @@
 <table class="table table-sm">
   <tr><th style="width:180px">Status</th><td><%= render "admin/shared/status_badge", status: @task.status %></td></tr>
   <tr><th>Priority</th><td><%= render "admin/tasks/priority_controls", task: @task %></td></tr>
-  <tr><th>Server / Model</th><td><%= @task.ollama_server&.name || "—" %> / <code><%= @task.model %></code></td></tr>
+  <tr><th>Model</th><td><code><%= @task.model %></code><%= " (+ per-request models)" if Array(@task.requests).any? { |request| request["model"].present? && request["model"] != @task.model } %></td></tr>
   <tr>
     <th>Target</th>
     <td>

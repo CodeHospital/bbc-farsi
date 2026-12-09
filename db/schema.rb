@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.0].define(version: 2026_12_09_000001) do
+ActiveRecord::Schema[8.0].define(version: 2026_12_09_000002) do
   create_table "article_reports", force: :cascade do |t|
     t.integer "article_id", null: false
     t.string "reason", null: false
@@ -146,18 +146,6 @@ ActiveRecord::Schema[8.0].define(version: 2026_12_09_000001) do
     t.index ["name"], name: "index_news_publishers_on_name", unique: true
   end
 
-  create_table "ollama_servers", force: :cascade do |t|
-    t.string "name", null: false
-    t.string "url", null: false
-    t.boolean "enabled", default: true, null: false
-    t.text "rewrite_models"
-    t.text "translate_models"
-    t.text "refine_models"
-    t.datetime "created_at", null: false
-    t.datetime "updated_at", null: false
-    t.text "analyze_models"
-  end
-
   create_table "pending_edits", force: :cascade do |t|
     t.string "editable_type", null: false
     t.integer "editable_id", null: false
@@ -230,10 +218,8 @@ ActiveRecord::Schema[8.0].define(version: 2026_12_09_000001) do
     t.datetime "updated_at", null: false
     t.boolean "active", default: false, null: false
     t.boolean "archived", default: false, null: false
-    t.integer "ollama_server_id"
     t.string "rewritten_title"
     t.index ["article_id"], name: "index_rewrites_on_article_id"
-    t.index ["ollama_server_id"], name: "index_rewrites_on_ollama_server_id"
   end
 
   create_table "search_queries", force: :cascade do |t|
@@ -349,7 +335,6 @@ ActiveRecord::Schema[8.0].define(version: 2026_12_09_000001) do
     t.string "status", default: "pending", null: false
     t.string "target_type", null: false
     t.integer "target_id", null: false
-    t.integer "ollama_server_id"
     t.string "model"
     t.json "requests"
     t.json "responses"
@@ -365,7 +350,6 @@ ActiveRecord::Schema[8.0].define(version: 2026_12_09_000001) do
     t.boolean "chain_refine", default: true, null: false
     t.string "external_job_id"
     t.index ["external_job_id"], name: "index_tasks_on_external_job_id"
-    t.index ["ollama_server_id"], name: "index_tasks_on_ollama_server_id"
     t.index ["status", "created_at"], name: "index_tasks_on_status_and_created_at"
     t.index ["status", "priority", "created_at"], name: "index_tasks_on_status_and_priority_and_created_at"
     t.index ["target_type", "target_id"], name: "index_tasks_on_target_type_and_target_id"
@@ -429,11 +413,9 @@ ActiveRecord::Schema[8.0].define(version: 2026_12_09_000001) do
     t.datetime "updated_at", null: false
     t.boolean "active", default: false, null: false
     t.boolean "archived", default: false, null: false
-    t.integer "ollama_server_id"
     t.string "slug"
     t.boolean "needs_manual_edit", default: false, null: false
     t.index ["article_id"], name: "index_translations_on_article_id"
-    t.index ["ollama_server_id"], name: "index_translations_on_ollama_server_id"
     t.index ["rewrite_id"], name: "index_translations_on_rewrite_id"
     t.index ["slug"], name: "index_translations_on_slug", unique: true
   end
