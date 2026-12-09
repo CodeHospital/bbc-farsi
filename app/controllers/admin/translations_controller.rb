@@ -26,8 +26,13 @@ class Admin::TranslationsController < Admin::BaseController
     translations = translations.where.not(articles: { status: "posted" }) if params[:hide_posted] == "1"
     translations = translations.where(needs_manual_edit: true)             if params[:needs_manual_edit] == "1"
     if params[:q].present?
-      like = "%#{params[:q]}%"
-      translations = translations.where("LOWER(articles.title) LIKE LOWER(:q) OR LOWER(translations.translated_title) LIKE LOWER(:q)", q: like)
+      # Article title/description and the translation's own title/body.
+      like = "%#{Translation.sanitize_sql_like(params[:q].strip)}%"
+      translations = translations.where(
+        "LOWER(articles.title) LIKE LOWER(:q) ESCAPE '\\' OR LOWER(articles.description) LIKE LOWER(:q) ESCAPE '\\' OR " \
+        "LOWER(translations.translated_title) LIKE LOWER(:q) ESCAPE '\\' OR LOWER(translations.translated_body) LIKE LOWER(:q) ESCAPE '\\'",
+        q: like
+      )
     end
 
     @pagy, @translations = pagy(translations.order(sort_clause))

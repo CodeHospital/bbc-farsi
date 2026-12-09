@@ -23,20 +23,7 @@ class Admin::ArticlesController < Admin::BaseController
     articles = articles.where(status: params[:status])   if params[:status].present?
     articles = articles.where(feed_id: params[:feed_id]) if params[:feed_id].present?
     articles = articles.where.not(status: "posted")      if params[:hide_posted] == "1"
-    if params[:q].present?
-      search_pattern = "%#{params[:q]}%"
-      if params[:q].match?(/[؀-ۿݐ-ݿﭐ-﷿ﹰ-﻿]/)
-        articles = articles
-          .left_joins(:translations)
-          .where("LOWER(translations.translated_title) LIKE LOWER(?)", search_pattern)
-          .distinct
-      else
-        articles = articles.where(
-          "LOWER(articles.title) LIKE LOWER(?) OR LOWER(articles.description) LIKE LOWER(?)",
-          search_pattern, search_pattern
-        )
-      end
-    end
+    articles = search_articles(articles, params[:q]) if params[:q].present?
 
     @pagy, @articles = pagy(articles.order(sort_clause))
     @feeds = Feed.order(:name)
@@ -247,6 +234,19 @@ class Admin::ArticlesController < Admin::BaseController
   end
 
   private
+
+  # Text search over the article's own title and description and any of its
+  # translations' title and body (the Persian description), in any language.
+  # EXISTS keeps one row per article without DISTINCT.
+  def search_articles(articles, query)
+    search_pattern = "%#{Article.sanitize_sql_like(query.strip)}%"
+    articles.where(
+      "LOWER(articles.title) LIKE LOWER(:pattern) ESCAPE '\\' OR LOWER(articles.description) LIKE LOWER(:pattern) ESCAPE '\\' OR " \
+      "EXISTS (SELECT 1 FROM translations WHERE translations.article_id = articles.id AND " \
+      "(LOWER(translations.translated_title) LIKE LOWER(:pattern) ESCAPE '\\' OR LOWER(translations.translated_body) LIKE LOWER(:pattern) ESCAPE '\\'))",
+      pattern: search_pattern
+    )
+  end
 
   def set_article = @article = Article.find(params[:id])
 

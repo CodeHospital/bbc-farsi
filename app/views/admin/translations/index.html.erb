@@ -18,7 +18,7 @@
   <%= render "admin/shared/filter_toggle", param: :needs_manual_edit, label: "Needs edit" %>
   <%= render "admin/shared/filter_toggle", param: :archived,          label: "Show archived" %>
 </div>
-<%= render "admin/shared/filter_search", placeholder: "Search article / Persian title…" %>
+<%= render "admin/shared/filter_search", placeholder: "Search article or translation title / description…" %>
 
 <%= form_with url: bulk_rerun_admin_translations_path, method: :post, id: "bulk_translations_form",
       class: "card card-body py-2 mb-3" do %>

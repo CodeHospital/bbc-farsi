@@ -30,7 +30,7 @@
   <%= render "admin/shared/filter_toggle", param: :hide_posted, label: "Hide posted" %>
   <%= render "admin/shared/filter_toggle", param: :archived, label: "Show archived" %>
 </div>
-<%= render "admin/shared/filter_search", placeholder: "Search title / description…" %>
+<%= render "admin/shared/filter_search", placeholder: "Search title / description, English or Persian…" %>
 
 <%= form_with url: bulk_rewrite_admin_articles_path, method: :post, id: "bulk_articles_form",
       class: "card card-body py-2 mb-3" do %>

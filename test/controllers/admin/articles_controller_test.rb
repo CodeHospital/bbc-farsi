@@ -63,11 +63,36 @@ class Admin::ArticlesControllerTest < ActionDispatch::IntegrationTest
     assert_select "a[href=?]", admin_article_path(non_matching_article), count: 0
   end
 
-  test "farsi search does not match english source fields" do
-    article = create_article(attrs: { title: "اقتصاد", description: "اخبار" })
+  test "search finds articles by their translation's description (body), listing each article once" do
+    matching_article     = create_article(attrs: { title: "UK Economy" })
+    non_matching_article = create_article(attrs: { title: "Sports news" })
+    rewrite = create_rewrite(article: matching_article)
+    create_translation(rewrite:, attrs: { translated_title: "خبر", translated_body: "**مالیات:** افزایش مالیات بر درآمد" })
+    create_translation(rewrite:, attrs: { translated_title: "خبر دوم", translated_body: "مالیات و بودجه" })
+
+    get admin_articles_path(q: "مالیات")
+    assert_select "a[href=?]", admin_article_path(matching_article), count: 1
+    assert_select "a[href=?]", admin_article_path(non_matching_article), count: 0
+  end
+
+  test "persian text in the article's own description is found too" do
+    article = create_article(attrs: { title: "Iran news", description: "گزارش درباره اقتصاد" })
 
     get admin_articles_path(q: "اقتصاد")
-    assert_select "a[href=?]", admin_article_path(article), count: 0
+    assert_select "a[href=?]", admin_article_path(article)
+  end
+
+  test "english text in a translation's body is found, and % is matched literally" do
+    article = create_article(attrs: { title: "Markets" })
+    create_translation(rewrite: create_rewrite(article:), attrs: { translated_body: "رشد ۵% در NASDAQ" })
+    other_article = create_article(attrs: { title: "Other", description: "رشد ۵۰ واحد" })
+
+    get admin_articles_path(q: "nasdaq")
+    assert_select "a[href=?]", admin_article_path(article)
+
+    get admin_articles_path(q: "۵%")
+    assert_select "a[href=?]", admin_article_path(article)
+    assert_select "a[href=?]", admin_article_path(other_article), count: 0
   end
 
   test "archived toggle reveals archived articles" do

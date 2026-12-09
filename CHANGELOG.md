@@ -2,6 +2,14 @@
 
 All notable changes to this project will be documented in this file.
 
+## 2026-12-09 — Admin search covers article and translation descriptions
+
+- User prompt: "admin should be able to search for text in article description or in article's translation description".
+- **Articles** (`/admin/articles`): the search box now matches the article's title and description and any of its translations' title and description (body), whether the text is English or Persian. Before, Persian text was only matched against translated titles and English text only against the article itself. Each article is listed once, however many translations match.
+- **Translations** (`/admin/translations`): the search also matches the article's description and the translation's description (body), not only the two titles.
+- `%` and `_` typed in the search box are matched literally.
+- The old test "farsi search does not match english source fields" contradicted this and was replaced. No migrations. 4 new tests; full suite green.
+
 ## 2026-12-09 — Task Queue: bulk change model or status
 
 - User prompt: "admin should be able to change the model or status for all tasks of certain status or kind or model".

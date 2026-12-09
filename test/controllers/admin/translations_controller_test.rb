@@ -100,6 +100,21 @@ class Admin::TranslationsControllerTest < ActionDispatch::IntegrationTest
     assert_select "a[href=?]", admin_translation_path(other), count: 0
   end
 
+  test "search matches the article description and the translation's description (body)" do
+    by_article_description = translation_with(title: "Alpha", translated_title: "الف")
+    by_article_description.article.update_columns(description: "Tax rises announced")
+    by_translated_body = translation_with(title: "Beta", translated_title: "ب", translated_body: "**مالیات:** افزایش")
+    other = translation_with(title: "Gamma", translated_title: "ج", translated_body: "ورزش")
+
+    get admin_translations_path(q: "tax rises")
+    assert_select "a[href=?]", admin_translation_path(by_article_description)
+    assert_select "a[href=?]", admin_translation_path(other), count: 0
+
+    get admin_translations_path(q: "مالیات")
+    assert_select "a[href=?]", admin_translation_path(by_translated_body)
+    assert_select "a[href=?]", admin_translation_path(other), count: 0
+  end
+
   test "sorts by article title ascending and descending" do
     translation_with(title: "Zeta article")
     translation_with(title: "Alpha article")

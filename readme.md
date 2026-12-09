@@ -547,9 +547,9 @@ translations: word diffs of each manual change plus edit-approval proposals
 |---|---|
 | `/admin` | Dashboard — counts and recent activity |
 | `/admin/feeds` | Manage RSS feeds *(admin-only)* |
-| `/admin/articles` | Browse articles, trigger rewrite |
+| `/admin/articles` | Browse articles, trigger rewrite; search covers the article's title/description and its translations' title/description, English or Persian |
 | `/admin/rewrites` | View/edit rewrites, activate versions, edit history |
-| `/admin/translations` | View/edit translations, post to Telegram, flag for manual edit, edit history |
+| `/admin/translations` | View/edit translations, post to Telegram, flag for manual edit, edit history; search covers article and translation title/description |
 | `/admin/telegram_channels` | Manage channels on any Telegram-compatible provider (provider, API URL, token, enable, autopost) *(admin-only)* |
 | `/admin/telegram_posts` | Channel posts: **Scheduled** tab (each channel's queue in delivery order with estimated send windows) and **History** tab (posted/failed posts, filter by status/channel); click a post for details |
 | `/admin/settings` | Settings: refresh and view the llmondemand model list *(admin-only)* |
