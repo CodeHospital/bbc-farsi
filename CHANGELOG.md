@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file.
 
+## 2026-12-09 — `tag` and `feature` prompts removed
+
+- User prompt: "prompt analyze is doing the tagging, do we need tag prompt? also feature prompt is not used either".
+- **Tags:** the `analyze` task already adds each new article's AI tags. Removed the separate `tag` prompt, the `tag` task kind and `bin/rails bbc:tag`, along with `TagGenerator.requests/process/store/tagged?/untagged_candidates`. `TagGenerator` now only stores and reads tags (`attach`, `tags_for`, …). The article page no longer says "AI topic tagging hasn't run yet".
+- **Featured stories:** the AI pick (`bin/rails bbc:feature`) was never scheduled, so the homepage always used the category/recency ranking. Removed the `feature` prompt, the `feature` task kind, the rake task and the cache; `FeaturedSelector.select` is now just that ranking.
+- Migration `20261209000003_remove_tag_and_feature_prompts` (**not run**, irreversible): deletes the two prompts with their version history, plus any `tag`/`feature` tasks and their usage rows. `articles.tags_generated_at` is kept but no longer written. Migration `…000002` no longer copies models for those two prompts.
+
 ## 2026-12-09 — llmondemand only: models per prompt, Ollama servers and worker removed
 
 - User prompts: "we are using llmondemand, not local ollama server, do we still need OllamaServer?" / "yes, drop fallback / llmondemand advertises it's models, admin picks a model for each prompt".

@@ -1,13 +1,12 @@
 # A named, DB-backed prompt "slot" used by an LLM-request-building service
-# (ArticleAnalyzer, ArticleRewriter, ArticleTranslator, TranslationRefiner,
-# TagGenerator, FeaturedSelector). Content itself lives on PromptVersion rows so every edit
+# (ArticleAnalyzer, ArticleRewriter, ArticleTranslator, TranslationRefiner). Content itself lives on PromptVersion rows so every edit
 # is kept as history and can be reverted to; `current_prompt_version` is the
 # version a fresh Task is built from (see Prompt.current_version).
 class Prompt < ApplicationRecord
   has_many :prompt_versions, -> { order(number: :asc) }, dependent: :destroy
   belongs_to :current_prompt_version, class_name: "PromptVersion", optional: true
 
-  KEYS = %w[analyze rewrite_body rewrite_title translate refine_title refine_body tag feature].freeze
+  KEYS = %w[analyze rewrite_body rewrite_title translate refine_title refine_body].freeze
 
   validates :key, presence: true, uniqueness: true, inclusion: { in: KEYS }
   validates :name, presence: true
@@ -36,9 +35,7 @@ class Prompt < ApplicationRecord
     "analyze"   => %w[analyze],
     "rewrite"   => %w[rewrite_body rewrite_title],
     "translate" => %w[translate],
-    "refine"    => %w[refine_title refine_body],
-    "tag"       => %w[tag],
-    "feature"   => %w[feature]
+    "refine"    => %w[refine_title refine_body]
   }.freeze
 
   # The model a task of this stage runs on: the first of its prompts (in
@@ -197,28 +194,6 @@ class Prompt < ApplicationRecord
         Improve the text for clarity, naturalness, and readability, use the title as context. Fix any awkward phrasing,
         improve vocabulary, and ensure it reads like professionally written Persian journalism.
         Output only the refined Persian body text — no title, no commentary, no explanations.
-      PROMPT
-    },
-    "tag" => {
-      name: "Topic Tags",
-      description: "Generates up to 6 short bilingual (Persian | English) topic tags for a translated article.",
-      content: <<~PROMPT.strip
-        You are a Persian (Farsi) news editor assigning topic tags to an article.
-        Produce 6 or fewer short tags (one or two words each) that capture the
-        article's main people, places, and topics. Write each tag in Persian and
-        in English, separated by a vertical bar. Respond with ONLY the tags
-        separated by commas (for example: ایران | Iran, اقتصاد | Economy, تحریم | Sanctions).
-        No other text.
-      PROMPT
-    },
-    "feature" => {
-      name: "Homepage Featured Stories",
-      description: "Chooses which translated stories to feature at the top of the public homepage.",
-      content: <<~PROMPT.strip
-        You are a senior Persian news editor choosing which stories to feature at the
-        top of a news homepage. Pick the stories with the broadest public interest and
-        the greatest impact. Respond with ONLY the chosen ID numbers separated by
-        commas (for example: 12, 7, 30). Output no other text.
       PROMPT
     }
   }.freeze

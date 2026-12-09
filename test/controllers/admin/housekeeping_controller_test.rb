@@ -52,16 +52,6 @@ class Admin::HousekeepingControllerTest < ActionDispatch::IntegrationTest
     assert_equal "claimed", claimed_task.reload.status
   end
 
-  test "abort_pending_tasks does not touch feature/tag anchor targets" do
-    translation = create_translation(attrs: { status: "completed" })
-    feature_task = Task.create!(kind: "feature", status: "pending", target: translation, model: "qwen3:14b")
-
-    post abort_pending_tasks_admin_housekeeping_path
-
-    assert_equal "failed", feature_task.reload.status
-    assert_equal "completed", translation.reload.status # anchor untouched
-  end
-
   private
 
   def create_task(kind:, status: "pending")

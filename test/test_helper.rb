@@ -53,7 +53,7 @@ module ActiveSupport
     # model clear it with assign_prompt_models!(rewrite: nil).
     DEFAULT_TEST_PROMPT_MODELS = {
       analyze: "qwen3:14b", rewrite: "qwen3:14b", translate: "aya-expanse:32b",
-      refine: "qwen3:14b", tag: "qwen3:14b", feature: "qwen3:14b"
+      refine: "qwen3:14b"
     }.freeze
     setup { assign_prompt_models!(DEFAULT_TEST_PROMPT_MODELS) }
 

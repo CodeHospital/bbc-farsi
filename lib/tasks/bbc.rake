@@ -69,20 +69,6 @@ namespace :bbc do
     puts "Submitted #{count} pending task(s)."
   end
 
-  desc "Enqueue an AI task to pick the homepage featured stories"
-  task feature: :environment do
-    candidates = FeaturedSelector.candidates
-    if candidates.empty?
-      puts "No translated stories to feature."
-      next
-    end
-
-    abort Prompt.missing_model_message(:feature) unless Prompt.model_for(:feature)
-
-    task = Task.enqueue_feature(candidates)
-    puts "Enqueued feature task (#{task.model}) over #{candidates.size} candidate(s)."
-  end
-
   desc "Backfill slug columns for existing translations and articles (run once after the slug migration)"
   task backfill_slugs: :environment do
     unless Translation.column_names.include?("slug")
@@ -148,21 +134,6 @@ namespace :bbc do
       enqueued_count += 1
     end
     puts "Enqueued #{enqueued_count} reanalyze task(s) (#{analyze_model}, priority #{ArticleAnalyzer::REANALYSIS_PRIORITY})."
-  end
-
-  desc "Enqueue AI tag-generation tasks for translated articles that have no tags yet"
-  task tag: :environment do
-    candidates = TagGenerator.untagged_candidates
-    if candidates.empty?
-      puts "No untagged translated articles."
-      next
-    end
-
-    tag_model = Prompt.model_for(:tag)
-    abort Prompt.missing_model_message(:tag) unless tag_model
-
-    candidates.each { |translation| Task.enqueue_tag(translation) }
-    puts "Enqueued #{candidates.size} tag task(s) (#{tag_model})."
   end
 
   desc "One-off: give articles created before feed tags existed their feed's tag"

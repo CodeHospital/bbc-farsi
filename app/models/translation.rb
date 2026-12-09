@@ -60,9 +60,7 @@ class Translation < ApplicationRecord
   end
 
   # The Task whose LLM requests produced this translation — used to show
-  # which prompt version(s) created it (see PromptVersionUsage). Excludes
-  # read-only "tag" tasks, which annotate an already-completed translation
-  # rather than generating one.
+  # which prompt version(s) created it (see PromptVersionUsage).
   def generating_task = tasks.where(kind: %w[translate refine]).order(:created_at).last
 
   private

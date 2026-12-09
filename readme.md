@@ -112,7 +112,7 @@ Visit `http://localhost:3000/admin` and log in with the admin account seeded abo
 ## LLM backend: llmondemand (llmarkt)
 
 LLM work always starts as a **task** in the `tasks` table (analyze, rewrite,
-translate, refine, feature, tag). A task is submitted to the llmondemand grid
+translate, refine). A task is submitted to the llmondemand grid
 the moment it is enqueued, and the result is delivered back via a webhook:
 
 ```
@@ -165,8 +165,9 @@ credentials are missing, tasks just stay `pending`.
 `20261209000001` adds `prompts.llm_model`. `20261209000002` copies each
 stage's model from the old server settings onto prompts that have none
 (rewrite → rewrite prompts, translate → translate, refine → refine prompts,
-analyze → analyze else rewrite, tag/feature → refine else translate). It then
-drops `ollama_servers` and the `ollama_server_id` columns. Afterwards, check
+analyze → analyze else rewrite). It then drops `ollama_servers` and the
+`ollama_server_id` columns. `20261209000003` deletes the unused `tag` and
+`feature` prompts (with their history) and any `tag`/`feature` tasks. Afterwards, check
 `/admin/prompts`: copied names are Ollama names, and with `llmarkt_model_match:
 family` llmondemand routes them to a matching model. The Ollama worker
 (`worker/`) and its `/api/tasks/*` API are gone; the `worker_api_token`
@@ -429,7 +430,7 @@ was set from Telegram or from the web admin.
 Every story has several tags:
 
 - **Feed tags.** Every feed has its own ordinary tag (`feeds.tag_id`), for example "BBC News · World" / "BBC News · جهان". It is created on first use and attached to every new article from that feed, so it is usually an article's first tag. Editors edit, rename and remove it like any other tag. If a feed has no Persian name, its tag's Persian name stays blank until an editor fills it in. If the tag is deleted, the feed's next article recreates it.
-- **Topic tags.** These are also stored as bilingual `Tag` rows (`name_fa` + `name_en`) linked to articles through `article_tags`. The AI `tag` task (`bin/rails bbc:tag`) creates them from "فارسی | English" pairs and only ever adds tags; it never removes ones an editor set. Each edition shows tag names in its own language and hides tags that don't have a name in that language yet.
+- **Topic tags.** These are also stored as bilingual `Tag` rows (`name_fa` + `name_en`) linked to articles through `article_tags`. The `analyze` task adds up to 3 AI tags per article (each with a Persian and an English name) and only ever adds tags; it never removes ones an editor set. Each edition shows tag names in its own language and hides tags that don't have a name in that language yet.
 - **Editing.** Admins and editors whose edits need no approval manage tags from **Admin → Tags**: add a tag, fill in a missing name (filter "Missing a translation"), rename it, or delete it from every article. They add or remove a single article's tags in the **Tags** card on its admin article page. Editors whose edits need approval can only view tags.
 - **Upgrading.** After migrating, run `bin/rails bbc:backfill_feed_tags` once to give existing articles their feed's tag, and `bin/rails bbc:import_cached_tags` once. It copies tags that were generated before tags were stored in the database (they lived only in the cache) into the new tables. Installs whose `tag` prompt was seeded earlier keep their Persian-only prompt; the parser still accepts its output, and the English names can be filled in on the Tags page. Edit the prompt (see `Prompt::DEFAULTS["tag"]`) to get English names from the AI too.
 

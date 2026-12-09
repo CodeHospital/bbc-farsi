@@ -372,68 +372,6 @@ class TaskTest < ActiveSupport::TestCase
     assert_no_broadcasts(other_stream) { claim_next_pending_task }
   end
 
-  # ── feature kind (targetless homepage selection) ──────────────────────────
-
-  test "enqueue_feature creates a pending feature task anchored on a candidate" do
-    translation = create_translation(attrs: { translated_title: "عنوان مهم" })
-    task = Task.enqueue_feature([ translation ])
-
-    assert_equal "feature", task.kind
-    assert_equal "pending", task.status
-    assert_equal translation, task.target # anchor only, never mutated
-    assert_equal "featured", task.requests.first["key"]
-  end
-
-  test "claiming a feature task does not mutate its anchor target" do
-    translation = create_translation(attrs: { translated_title: "عنوان", status: "completed" })
-    Task.enqueue_feature([ translation ])
-
-    claim_next_pending_task
-
-    assert_equal "completed", translation.reload.status
-  end
-
-  test "feature task complete! caches the chosen article ids" do
-    original = Rails.cache
-    Rails.cache = ActiveSupport::Cache::MemoryStore.new
-    translation = create_translation(attrs: { translated_title: "عنوان" })
-    task = Task.enqueue_feature([ translation ])
-
-    assert_equal task, claim_next_pending_task
-    task.complete!("featured" => translation.article_id.to_s)
-
-    assert_equal "completed", task.reload.status
-    assert_equal [ translation.article_id ], FeaturedSelector.featured_ids
-  ensure
-    Rails.cache = original
-  end
-
-  # ── tag kind (AI tags cached per article) ─────────────────────────────────
-
-  test "enqueue_tag targets the translation and claiming leaves it untouched" do
-    translation = create_translation(attrs: { translated_title: "عنوان", status: "completed" })
-    task = Task.enqueue_tag(translation)
-
-    assert_equal "tag", task.kind
-    assert_equal translation, task.target
-    claim_next_pending_task
-    assert_equal "completed", translation.reload.status # not flipped to "running"
-  end
-
-  test "tag task complete! stores the generated bilingual tags on the article" do
-    translation = create_translation(attrs: { translated_title: "عنوان" })
-    task = Task.enqueue_tag(translation)
-
-    claim_next_pending_task
-    task.complete!("tags" => "ایران | Iran, اقتصاد | Economy")
-
-    assert_equal "completed", task.reload.status
-    feed_tag = translation.article.feed.tag
-    assert_equal [ feed_tag.name_en, "Iran", "Economy" ], TagGenerator.tags_for(translation.article, language: "en")
-    assert_equal %w[ایران اقتصاد], TagGenerator.tags_for(translation.article).last(2)
-    assert translation.article.reload.tags_generated_at
-  end
-
   # ── analyze kind (bias/fact scores stored on the article) ─────────────────
 
   ANALYSIS_JSON = '{"left": 20, "center": 70, "right": 10, "factual": 85, "speculative": 15, "reasoning": "Wire-style report."}'.freeze

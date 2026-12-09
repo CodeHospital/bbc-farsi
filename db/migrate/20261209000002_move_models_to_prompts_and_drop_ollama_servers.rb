@@ -8,7 +8,6 @@
 #   translate                    ← translate models
 #   refine_title, refine_body    ← refine models
 #   analyze                      ← analyze models, else rewrite models
-#   tag, feature                 ← refine models, else translate models
 #
 # `down` restores the table and columns, empty: the old server rows and
 # links are not recoverable.
@@ -19,9 +18,7 @@ class MoveModelsToPromptsAndDropOllamaServers < ActiveRecord::Migration[8.0]
     "translate"     => %w[translate_models],
     "refine_title"  => %w[refine_models],
     "refine_body"   => %w[refine_models],
-    "analyze"       => %w[analyze_models rewrite_models],
-    "tag"           => %w[refine_models translate_models],
-    "feature"       => %w[refine_models translate_models]
+    "analyze"       => %w[analyze_models rewrite_models]
   }.freeze
 
   def up

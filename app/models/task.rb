@@ -13,18 +13,13 @@ class Task < ApplicationRecord
   has_many :prompt_version_usages, dependent: :destroy
   has_many :prompt_versions, through: :prompt_version_usages
 
-  KINDS    = %w[analyze rewrite translate refine feature tag].freeze
+  KINDS    = %w[analyze rewrite translate refine].freeze
   STATUSES = %w[pending claimed completed failed].freeze
-
-  # Kinds that read their target but never change its status. `feature` anchors
-  # on a candidate only to satisfy the NOT NULL target; `tag` annotates an
-  # already-completed translation. Their results live in Rails.cache.
-  CACHE_RESULT_KINDS = %w[feature tag].freeze
 
   # Kinds whose target's pipeline `status` is never driven by the task
   # lifecycle. `analyze` targets an Article and records its own progress in
   # article.analysis_status instead (see ArticleAnalyzer).
-  READ_ONLY_TARGET_KINDS = (CACHE_RESULT_KINDS + %w[analyze]).freeze
+  READ_ONLY_TARGET_KINDS = %w[analyze].freeze
 
   # The timeout llmarkt is told to enforce on a job it's running for us (see
   # LlmarktSubmitter#submit_request). STALE_AFTER (below) must stay
@@ -116,27 +111,6 @@ class Task < ApplicationRecord
     )
   end
 
-  # Enqueue an AI homepage-feature selection over the given candidate
-  # Translations. The result is a set of article IDs cached by FeaturedSelector
-  # when the task completes. The schema requires a target, so we anchor on the
-  # newest candidate purely to satisfy it — feature tasks never mutate their
-  # target (see #mark_claimed!, #complete!, #fail!).
-  def self.enqueue_feature(candidates, limit: FeaturedSelector::DEFAULT_LIMIT)
-    create!(
-      kind: "feature", target: candidates.first, model: Prompt.model_for!(:feature),
-      requests: FeaturedSelector.requests(candidates, limit:)
-    )
-  end
-
-  # Enqueue AI tag generation for a completed translation. The target is the
-  # translation itself (read-only — its status is never changed).
-  def self.enqueue_tag(translation)
-    create!(
-      kind: "tag", target: translation, model: Prompt.model_for!(:tag),
-      requests: TagGenerator.requests(translation)
-    )
-  end
-
   # Enqueue an AI bias/fact analysis of the ORIGINAL article. Runs in
   # parallel with the rewrite (nothing waits for it); the result is written
   # onto the article's analysis columns when the task completes.
@@ -179,9 +153,8 @@ class Task < ApplicationRecord
   # Admin house-keeping: cancel every queued (pending) task. Non-destructive and
   # reversible — tasks are marked "failed" with an "Aborted by admin" note (so
   # they can be re-queued from the Tasks page) and their work-producing targets
-  # (rewrite/translate/refine) are stopped. `feature`/`tag` anchors are left
-  # untouched (their targets are unrelated, already-completed records). Returns
-  # the number of tasks aborted.
+  # (rewrite/translate/refine) are stopped; analyzed articles are marked
+  # failed. Returns the number of tasks aborted.
   ABORT_MESSAGE = "Aborted by admin".freeze
 
   def self.abort_pending!
@@ -252,10 +225,6 @@ class Task < ApplicationRecord
       when "refine"
         target.update!(TranslationRefiner.process(responses).merge(status: "completed"))
         target.activate!
-      when "feature"
-        FeaturedSelector.store(FeaturedSelector.process(responses))
-      when "tag"
-        TagGenerator.store(target.article_id, TagGenerator.process(responses))
       when "analyze"
         ArticleAnalyzer.apply(target, responses)
       end

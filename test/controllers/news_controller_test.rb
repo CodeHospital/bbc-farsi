@@ -146,7 +146,7 @@ class NewsControllerTest < ActionDispatch::IntegrationTest
   test "show renders the article's tags in the edition's language, the feed's tag first" do
     feed = create_feed(name: "World", name_fa: "جهان", category: "world")
     translation = create_translation(rewrite: create_rewrite(article: create_article(feed:)))
-    TagGenerator.store(translation.article_id, [ { name_fa: "ایران", name_en: "Iran" }, { name_fa: "اقتصاد" } ])
+    TagGenerator.attach(translation.article, [ { name_fa: "ایران", name_en: "Iran" }, { name_fa: "اقتصاد" } ])
 
     get news_path(id: translation.seo_param)
 
@@ -165,7 +165,7 @@ class NewsControllerTest < ActionDispatch::IntegrationTest
 
   test "tag chips on the story page link to the tag page" do
     translation = create_translation
-    TagGenerator.store(translation.article_id, [ { name_fa: "سیاست فرانسه", name_en: "French Politics" } ])
+    TagGenerator.attach(translation.article, [ { name_fa: "سیاست فرانسه", name_en: "French Politics" } ])
     tag = Tag.find_by!(name_en: "French Politics")
 
     get news_path(id: translation.seo_param)
@@ -181,7 +181,7 @@ class NewsControllerTest < ActionDispatch::IntegrationTest
     archived_translation = create_translation(attrs: { translated_title: "خبر بایگانی", archived: true })
     tag_pair = [ { name_fa: "سیاست فرانسه", name_en: "French Politics" } ]
     [ tagged_translation, other_tagged_translation, archived_translation ].each do |translation|
-      TagGenerator.store(translation.article_id, tag_pair)
+      TagGenerator.attach(translation.article, tag_pair)
     end
     tag = Tag.find_by!(name_en: "French Politics")
 
@@ -197,7 +197,7 @@ class NewsControllerTest < ActionDispatch::IntegrationTest
 
   test "tag page items list their tags, linking to the other tag pages" do
     translation = create_translation(attrs: { translated_title: "خبر دو برچسبی" })
-    TagGenerator.store(translation.article_id, [
+    TagGenerator.attach(translation.article, [
       { name_fa: "سیاست فرانسه", name_en: "French Politics" },
       { name_fa: "انتخابات", name_en: "Elections" }
     ])
@@ -215,7 +215,7 @@ class NewsControllerTest < ActionDispatch::IntegrationTest
 
   test "tag page in the English edition uses the English name" do
     translation = create_translation
-    TagGenerator.store(translation.article_id, [ { name_fa: "سیاست فرانسه", name_en: "French Politics" } ])
+    TagGenerator.attach(translation.article, [ { name_fa: "سیاست فرانسه", name_en: "French Politics" } ])
     tag = Tag.find_by!(name_en: "French Politics")
     stub_request(:get, translation.article.url).to_return(body: "<html></html>")
 

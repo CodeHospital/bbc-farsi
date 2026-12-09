@@ -12,25 +12,25 @@ class PromptTest < ActiveSupport::TestCase
   end
 
   test "seed_defaults! is idempotent and never overwrites an edited prompt" do
-    prompt = Prompt.find_by!(key: "tag")
-    prompt.add_version!("Custom tagging instructions.", user: create_admin_user)
+    prompt = Prompt.find_by!(key: "refine_title")
+    prompt.add_version!("Custom refine instructions.", user: create_admin_user)
 
     Prompt.seed_defaults!
 
-    assert_equal "Custom tagging instructions.", Prompt.content_for("tag")
+    assert_equal "Custom refine instructions.", Prompt.content_for("refine_title")
     assert_equal 2, prompt.reload.current_prompt_version.number
   end
 
   test "add_version! bumps the version number and becomes current" do
-    prompt = Prompt.find_by!(key: "feature")
+    prompt = Prompt.find_by!(key: "rewrite_title")
     editor = create_editor_user
 
-    version = prompt.add_version!("New feature-selection wording.", user: editor)
+    version = prompt.add_version!("New headline wording.", user: editor)
 
     assert_equal 2, version.number
     assert_equal editor, version.user
     assert_equal version, prompt.reload.current_prompt_version
-    assert_equal "New feature-selection wording.", Prompt.content_for("feature")
+    assert_equal "New headline wording.", Prompt.content_for("rewrite_title")
   end
 
   test "revert_to! creates a new version copying old content instead of rewinding history" do

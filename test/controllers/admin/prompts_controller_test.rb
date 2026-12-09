@@ -1,20 +1,20 @@
 require "test_helper"
 
 class Admin::PromptsControllerTest < ActionDispatch::IntegrationTest
-  setup { @prompt = Prompt.find_by!(key: "tag") }
+  setup { @prompt = Prompt.find_by!(key: "translate") }
 
   test "index lists all prompts" do
     log_in_as
     get admin_prompts_path
     assert_response :success
-    assert_select "code", text: "tag"
+    assert_select "code", text: "translate"
   end
 
   test "show renders the current content and version history" do
     log_in_as
     get admin_prompt_path(@prompt)
     assert_response :success
-    assert_match "Persian (Farsi) news editor assigning topic tags", response.body
+    assert_match "expert English-to-Farsi news translator", response.body
   end
 
   test "update with changed content creates a new version and redirects" do
@@ -108,13 +108,13 @@ class Admin::PromptsControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "a prompt without a model shows its stage's model or that the stage can't run" do
-    assign_prompt_models!(rewrite: nil, tag: nil)
+    assign_prompt_models!(rewrite: nil, translate: nil)
     Prompt.find_by!(key: "rewrite_body").update!(llm_model: "qwen3:14b")
     log_in_as
 
     get admin_prompts_path
     assert_match "same as the rewrite task", response.body
-    assert_match "tag tasks can&#39;t run", response.body
+    assert_match "translate tasks can&#39;t run", response.body
   end
 
   test "refresh_models reloads the list (admin only)" do
