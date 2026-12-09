@@ -12,6 +12,24 @@
     <%= f.label :description, class: "form-label" %>
     <%= f.text_area :description, class: "form-control", rows: 2 %>
   </div>
+  <% if current_user.admin? %>
+    <div class="mb-3">
+      <%= f.label :llm_model, "Model", class: "form-label" %>
+      <%= f.text_field :llm_model, class: "form-control font-monospace", list: "prompt-known-models",
+                       placeholder: prompt_default_model_label(@prompt), autocomplete: "off" %>
+      <datalist id="prompt-known-models">
+        <% @known_models.each do |known_model| %>
+          <option value="<%= known_model %>"></option>
+        <% end %>
+      </datalist>
+      <div class="form-text">LLM model used for requests built from this prompt. Leave blank to use the model picked from the Ollama server settings. Applies to tasks created from now on.</div>
+    </div>
+  <% elsif @prompt.llm_model.present? %>
+    <div class="mb-3">
+      <span class="form-label d-block">Model</span>
+      <code><%= @prompt.llm_model %></code> <small class="text-muted">(only admins can change it)</small>
+    </div>
+  <% end %>
   <div class="mb-3">
     <%= label_tag "prompt_content", "Content", class: "form-label" %>
     <%= text_area_tag "prompt[content]", @prompt.current_prompt_version&.content, class: "form-control font-monospace", rows: 16 %>

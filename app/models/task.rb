@@ -51,6 +51,17 @@ class Task < ApplicationRecord
   # target it produces — can always show which prompt version created it.
   after_create :record_prompt_version_usages
 
+  # A Prompt can name its own model (admin setting, see Prompt#llm_model).
+  # Each request built from such a prompt carries a "model" that the worker
+  # and llmarkt use for that request only; the task's own model becomes the
+  # first request's model, so the worker's claim filter and the target's
+  # llm_model match what actually runs first.
+  # Set `use_prompt_models: false` to keep the model the caller picked on
+  # purpose (the admin's side-by-side comparison runs).
+  attribute :use_prompt_models, :boolean, default: true
+  before_validation :apply_prompt_models, on: :create, if: :use_prompt_models
+  after_create :sync_target_llm_model
+
   # llmarkt is the primary backend: as soon as a task is enqueued, submit it to
   # the llmarkt grid (which calls back via webhook). If llmarkt is disabled or
   # submission fails, the task stays `pending` and the Ollama worker fallback
@@ -67,18 +78,18 @@ class Task < ApplicationRecord
 
   # ── Enqueue (called by admin controllers / FeedIngestor) ──────────────────
 
-  def self.enqueue_rewrite(article, server:, model:, chain_translate: true)
+  def self.enqueue_rewrite(article, server:, model:, chain_translate: true, use_prompt_models: true)
     rewrite = article.rewrites.create!(
       llm_model: model, ollama_server_id: server&.id, status: "pending"
     )
     create!(
       priority: 0,
       kind: "rewrite", target: rewrite, ollama_server: server, model:,
-      requests: ArticleRewriter.requests(article), chain_translate:
+      requests: ArticleRewriter.requests(article), chain_translate:, use_prompt_models:
     )
   end
 
-  def self.enqueue_translate(rewrite, server:, model:, chain_refine: true)
+  def self.enqueue_translate(rewrite, server:, model:, chain_refine: true, use_prompt_models: true)
     translation = rewrite.article.translations.create!(
       rewrite:, llm_model: model, ollama_server_id: server&.id,
       prompt_name: "prompt", status: "pending"
@@ -86,7 +97,7 @@ class Task < ApplicationRecord
     create!(
       priority: 1,
       kind: "translate", target: translation, ollama_server: server, model:,
-      requests: ArticleTranslator.requests(rewrite), chain_refine:
+      requests: ArticleTranslator.requests(rewrite), chain_refine:, use_prompt_models:
     )
   end
 
@@ -327,6 +338,30 @@ class Task < ApplicationRecord
   end
 
   private
+
+  def apply_prompt_models
+    request_list = Array(requests)
+    version_ids  = request_list.filter_map { |request| request["prompt_version_id"] || request[:prompt_version_id] }
+    overrides    = Prompt.model_overrides_for_versions(version_ids)
+    return if overrides.empty?
+
+    self.requests = request_list.map do |request|
+      request = request.to_h.stringify_keys
+      override = overrides[request["prompt_version_id"]]
+      override ? request.merge("model" => override) : request
+    end
+    first_request_model = requests.first["model"]
+    self.model = first_request_model if first_request_model.present?
+  end
+
+  # Rewrite/Translation targets record the model they were made with; keep it
+  # in step when a prompt override changed the task's model.
+  def sync_target_llm_model
+    return if READ_ONLY_TARGET_KINDS.include?(kind)
+    return unless target.respond_to?(:llm_model) && target.llm_model != model
+
+    target.update_columns(llm_model: model)
+  end
 
   def record_prompt_version_usages
     Array(requests).each do |request|

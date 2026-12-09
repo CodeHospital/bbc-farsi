@@ -258,8 +258,10 @@ def process_task(task, worker_id:)
       { "role" => msg["role"], "content" => substituted }
     end
 
-    info("  → #{key} (#{model} @ #{base_url}) [#{idx+1}/#{requests.size}]")
-    responses[key] = ollama_chat(base_url, model, messages)
+    # A request may name its own model (per-prompt override); else the task's.
+    request_model = req["model"].to_s.empty? ? model : req["model"]
+    info("  → #{key} (#{request_model} @ #{base_url}) [#{idx+1}/#{requests.size}]")
+    responses[key] = ollama_chat(base_url, request_model, messages)
   end
 
   responses

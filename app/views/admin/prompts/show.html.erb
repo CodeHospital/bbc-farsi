@@ -9,6 +9,14 @@
 </div>
 
 <p class="text-muted"><code><%= @prompt.key %></code> &mdash; <%= @prompt.description %></p>
+<p>
+  <strong>Model:</strong>
+  <% if @prompt.llm_model.present? %>
+    <code><%= @prompt.llm_model %></code>
+  <% else %>
+    <span class="text-muted"><%= prompt_default_model_label(@prompt) %></span>
+  <% end %>
+</p>
 
 <div class="card mb-4">
   <div class="card-header">Current content</div>

@@ -35,6 +35,38 @@ class TaskTest < ActiveSupport::TestCase
     assert_equal task, task.target.generating_task
   end
 
+  test "a prompt's model override applies per request and to the task and target" do
+    Prompt.find_by!(key: "rewrite_title").update!(llm_model: "llama3:70b")
+    task = Task.enqueue_rewrite(@article, server: @server, model: "qwen3:14b")
+
+    assert_nil task.requests.first["model"]
+    assert_equal "llama3:70b", task.requests.second["model"]
+    assert_equal "qwen3:14b", task.model
+    assert_equal "qwen3:14b", task.target.llm_model
+
+    Prompt.find_by!(key: "rewrite_body").update!(llm_model: "gemma3:27b")
+    task = Task.enqueue_rewrite(@article, server: @server, model: "qwen3:14b")
+
+    assert_equal "gemma3:27b", task.requests.first["model"]
+    assert_equal "gemma3:27b", task.model
+    assert_equal "gemma3:27b", task.target.reload.llm_model
+  end
+
+  test "comparison runs keep the model the admin picked despite a prompt override" do
+    Prompt.find_by!(key: "rewrite_body").update!(llm_model: "gemma3:27b")
+    task = Task.enqueue_rewrite(@article, server: @server, model: "qwen3:14b", chain_translate: false, use_prompt_models: false)
+
+    assert_equal "qwen3:14b", task.model
+    assert_equal "qwen3:14b", task.target.reload.llm_model
+    assert task.requests.none? { |request| request.key?("model") }
+  end
+
+  test "requests have no model when no prompt overrides it" do
+    task = Task.enqueue_rewrite(@article, server: @server, model: "qwen3:14b")
+
+    assert task.requests.none? { |request| request.key?("model") }
+  end
+
   test "claim_next! claims the oldest task and moves target + article to running" do
     task = Task.enqueue_rewrite(@article, server: @server, model: "qwen3:14b")
 

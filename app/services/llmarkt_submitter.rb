@@ -52,7 +52,7 @@ class LlmarktSubmitter
     prompt = build_prompt(request, task.responses || {})
 
     result = LlmarktClient.submit_job(
-      model:       task.model,
+      model:       request["model"].presence || task.model,
       prompt:      prompt,
       webhook_url: callback_url(task, key),
       timeout_seconds: Task::LLMARKT_JOB_TIMEOUT.to_i,

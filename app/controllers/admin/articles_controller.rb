@@ -109,7 +109,8 @@ class Admin::ArticlesController < Admin::BaseController
     targets.each do |target|
       server_id_str, model = target.split("|", 2)
       server = OllamaServer.find_by(id: server_id_str.to_i)
-      Task.enqueue_rewrite(@article, server:, model:, chain_translate: false)
+      # The admin picked this model to compare it: don't let a prompt override replace it.
+      Task.enqueue_rewrite(@article, server:, model:, chain_translate: false, use_prompt_models: false)
     end
     redirect_to admin_article_path(@article), notice: "#{targets.size} rewrite task(s) created."
   end
@@ -157,7 +158,8 @@ class Admin::ArticlesController < Admin::BaseController
     targets.each do |target|
       server_id_str, model = target.split("|", 2)
       server = OllamaServer.find_by(id: server_id_str.to_i)
-      Task.enqueue_translate(rewrite, server:, model:, chain_refine: false)
+      # The admin picked this model to compare it: don't let a prompt override replace it.
+      Task.enqueue_translate(rewrite, server:, model:, chain_refine: false, use_prompt_models: false)
     end
     redirect_to admin_article_path(@article), notice: "#{targets.size} translation task(s) created."
   end

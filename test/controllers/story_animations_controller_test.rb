@@ -22,7 +22,8 @@ class StoryAnimationsControllerTest < ActionDispatch::IntegrationTest
     assert_select ".story-zips a[href=?][download=?]", zip_url, "khabarestan-#{Date.yesterday.iso8601}-1.zip", 1
     assert_select ".story-zips a[download] img", 1, "the picture is the download link"
     assert_select ".story-zips .btn", 0
-    assert_select ".story-zips li small", text: "۱ تصویر"
+    assert_select ".story-zips li small", 0, "no visible picture count"
+    assert_select ".story-zips a[download][aria-label*=?]", "دانلود ۱ تصویر", 1
     get en_root_path
     assert_select ".story-zips", 0
     get category_path(category: "technology")

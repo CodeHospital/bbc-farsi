@@ -2,6 +2,27 @@
 
 All notable changes to this project will be documented in this file.
 
+## 2026-12-09 — Prompt model: show the default, keep comparison picks
+
+- User prompt: "should we not prefill the llm_model column based on current values?" — Not prefilled: a blank model keeps following the Ollama server settings (and the per-server translate chaining), and copying today's values would freeze them.
+- The prompt list, prompt page and the model field's placeholder now show what a blank model currently means, e.g. "Default: qwen3:14b (Local)" (`Prompt#default_server_model`, `prompt_default_model_label`).
+- Side-by-side comparison runs (**Run Rewrites/Translations on Targets**) keep the model the admin picked; prompt models no longer replace it (`use_prompt_models: false`).
+- 2 new tests; no new migration.
+
+## 2026-12-09 — Story-zip test matches the partial again
+
+- User prompt: "bin/rails test test/controllers/story_animations_controller_test.rb:20 is broken".
+- Commit `06f9c94` removed the visible picture count under each story zip. The test still expected it. It now checks that no count is shown and that the link's `aria-label` carries "دانلود ۱ تصویر". No app code changed, no migration.
+
+## 2026-12-09 — Admins can set the model for each prompt
+
+- User prompt: "admin should be able to edit the model used for each prompt".
+- New optional `prompts.llm_model` (migration `20261209000001_add_llm_model_to_prompts`, **not run** — needs `bin/rails db:migrate`; `schema.rb` updated by hand).
+- Prompt edit page: admin-only **Model** field with suggestions from the Ollama server model lists; blank = use the server's model as before. Editors see the model read-only. The prompts list and prompt page show the model.
+- When a task is created, every request whose prompt has a model gets its own `model`. The task's model (and its rewrite/translation `llm_model`) becomes the first request's model.
+- llmarkt submissions, the Ruby worker and the Go worker use the request's model, falling back to the task's.
+- 5 new tests.
+
 ## 2026-12-04 — Publisher and feed admin pages redesigned
 
 - User prompt: "redesign the publisher and feed pages in admin".

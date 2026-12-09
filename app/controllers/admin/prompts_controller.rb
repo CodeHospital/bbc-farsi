@@ -1,6 +1,7 @@
 # Admin/editor management of the DB-backed prompts services build LLM
 # requests from (see Prompt). Deliberately not admin-only — editors are
-# expected to tune prompt wording as part of the editorial workflow.
+# expected to tune prompt wording as part of the editorial workflow. Only an
+# admin can change a prompt's model (`llm_model`).
 class Admin::PromptsController < Admin::BaseController
   before_action :set_prompt, only: %i[show edit update revert]
 
@@ -12,7 +13,9 @@ class Admin::PromptsController < Admin::BaseController
     @versions = @prompt.prompt_versions.order(number: :desc)
   end
 
-  def edit; end
+  def edit
+    @known_models = Prompt.known_models
+  end
 
   # Editing a prompt never overwrites its content in place — a changed
   # textarea creates a new PromptVersion (and becomes current); name/description
@@ -29,6 +32,7 @@ class Admin::PromptsController < Admin::BaseController
   rescue ActiveRecord::RecordInvalid => e
     Sentry.capture_exception(e)
     @versions = @prompt.prompt_versions.order(number: :desc)
+    @known_models = Prompt.known_models
     flash.now[:alert] = e.record.errors.full_messages.to_sentence
     render :edit, status: :unprocessable_entity
   end
@@ -42,5 +46,10 @@ class Admin::PromptsController < Admin::BaseController
   private
 
   def set_prompt = @prompt = Prompt.find(params[:id])
-  def prompt_params = params.require(:prompt).permit(:name, :description)
+  # The model override is admin-only; editors only tune wording and labels.
+  def prompt_params
+    permitted_fields = %i[name description]
+    permitted_fields << :llm_model if current_user.admin?
+    params.require(:prompt).permit(*permitted_fields)
+  end
 end

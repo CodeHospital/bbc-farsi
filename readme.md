@@ -637,6 +637,22 @@ the scores never change the pipeline or autoposting.
   `bin/rails bbc:reanalyze`. The tasks get priority -1, so new articles'
   work runs first. Articles whose analysis is already queued are skipped.
 
+### Per-prompt model (admin)
+
+On `/admin/prompts/:id/edit` an admin can set a **Model** for a prompt
+(editors see it but cannot change it). Blank means the model picked from the
+Ollama server settings, as before. Each request built from that prompt then
+carries its own `model`, which llmarkt and both workers (`worker/`,
+`worker-go/`) use for that request. The task's model becomes the first
+request's model. Only tasks created after the change are affected. A blank
+model is not prefilled on purpose: it keeps following the server settings,
+and the pages show what it currently resolves to ("Default: qwen3:14b
+(Local)"). The side-by-side comparison runs on an article always use the
+model picked there. Needs
+migration `20261209000001_add_llm_model_to_prompts`. Note: the Ollama worker's
+claim filter checks only the task's model, so a worker must also have any
+model set on a later prompt in the same task (e.g. `rewrite_title`).
+
 ### Multi-server comparison
 
 Each article's show page has two collapsible panels — **Run Rewrites on Targets** and **Run Translations on Targets** — that display every enabled server and its configured models as checkboxes. Selecting multiple server/model combos and clicking submit creates one task per selection. All results appear on the same page so you can compare outputs and activate the best version for posting.

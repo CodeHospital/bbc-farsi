@@ -60,4 +60,41 @@ class Admin::PromptsControllerTest < ActionDispatch::IntegrationTest
     assert_response :redirect
     assert_equal "Editor-written instructions.", @prompt.reload.current_prompt_version.content
   end
+
+  test "admin can set and clear a prompt's model" do
+    log_in_as
+    get edit_admin_prompt_path(@prompt)
+    assert_select "input[name='prompt[llm_model]']"
+
+    patch admin_prompt_path(@prompt), params: { prompt: { name: @prompt.name, content: @prompt.current_prompt_version.content, llm_model: "  qwen3:14b  " } }
+    assert_response :redirect
+    assert_equal "qwen3:14b", @prompt.reload.llm_model
+
+    patch admin_prompt_path(@prompt), params: { prompt: { name: @prompt.name, content: @prompt.current_prompt_version.content, llm_model: "" } }
+    assert_nil @prompt.reload.llm_model
+  end
+
+  test "editors cannot change a prompt's model" do
+    @prompt.update!(llm_model: "qwen3:14b")
+    log_in_as(create_editor_user)
+
+    get edit_admin_prompt_path(@prompt)
+    assert_select "input[name='prompt[llm_model]']", count: 0
+
+    patch admin_prompt_path(@prompt), params: { prompt: { name: @prompt.name, content: @prompt.current_prompt_version.content, llm_model: "llama3:8b" } }
+    assert_response :redirect
+    assert_equal "qwen3:14b", @prompt.reload.llm_model
+  end
+
+  test "a blank model shows which server model it currently means" do
+    OllamaServer.create!(name: "Local", url: "http://localhost:11434", rewrite_models: "qwen3:14b")
+    rewrite_prompt = Prompt.find_by!(key: "rewrite_body")
+    log_in_as
+
+    get edit_admin_prompt_path(rewrite_prompt)
+    assert_select "input[name='prompt[llm_model]'][placeholder=?]", "Default: qwen3:14b (Local)"
+
+    get admin_prompt_path(rewrite_prompt)
+    assert_match "Default: qwen3:14b (Local)", response.body
+  end
 end

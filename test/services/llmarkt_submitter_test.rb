@@ -52,6 +52,19 @@ class LlmarktSubmitterTest < ActiveSupport::TestCase
     assert_equal "running", task.target.reload.status
   end
 
+  test "submit_request sends the request's own model when its prompt overrides it" do
+    Prompt.find_by!(key: "rewrite_title").update!(llm_model: "llama3:70b")
+    task = build_pending_rewrite_task
+    submitted_models = []
+
+    LlmarktClient.stub(:submit_job, ->(**args) { submitted_models << args[:model]; { "job_id" => "job-#{submitted_models.size}" } }) do
+      LlmarktSubmitter.submit_task(task)
+      LlmarktSubmitter.handle_callback(task.reload, "body", "Body text", job_id: "job-1")
+    end
+
+    assert_equal %w[qwen3:14b llama3:70b], submitted_models
+  end
+
   # Exercises the real LlmarktClient.submit_job (only the HTTP layer is stubbed,
   # via WebMock, as in llmarkt_client_test.rb) rather than stubbing the method
   # itself — a `LlmarktClient.stub(:submit_job, ->(**) { ... })` double would

@@ -11,6 +11,46 @@ class Prompt < ApplicationRecord
 
   validates :key, presence: true, uniqueness: true, inclusion: { in: KEYS }
   validates :name, presence: true
+  validates :llm_model, length: { maximum: 200 }
+
+  normalizes :llm_model, with: ->(value) { value.to_s.strip.presence }
+
+  # prompt_version_id => model override, for the given versions' prompts that
+  # have one. Used by Task to give each request its own model.
+  def self.model_overrides_for_versions(version_ids)
+    return {} if version_ids.blank?
+
+    PromptVersion.joins(:prompt)
+                 .where(id: version_ids)
+                 .where.not(prompts: { llm_model: [ nil, "" ] })
+                 .pluck(:id, "prompts.llm_model")
+                 .to_h
+  end
+
+  # Which OllamaServer model type each prompt's tasks are normally picked with.
+  # tag/feature prompts are not tied to one type.
+  SERVER_MODEL_TYPES = {
+    "analyze" => :analyze, "rewrite_body" => :rewrite, "rewrite_title" => :rewrite,
+    "translate" => :translate, "refine_title" => :refine, "refine_body" => :refine
+  }.freeze
+
+  # [server, model] used when llm_model is blank, or nil when it can't be told
+  # (no server configured, or a prompt with no fixed model type).
+  def default_server_model
+    model_type = SERVER_MODEL_TYPES[key]
+    return unless model_type
+
+    server, model = model_type == :analyze ? OllamaServer.pick_for_analysis : OllamaServer.pick(model_type)
+    [ server, model ] if server
+  end
+
+  # Every model named in the Ollama server settings, for the admin model picker.
+  def self.known_models
+    OllamaServer.all.flat_map do |server|
+      server.rewrite_model_list + server.translate_model_list +
+        server.refine_model_list + server.analyze_model_list
+    end.concat(where.not(llm_model: nil).pluck(:llm_model)).uniq.sort
+  end
 
   # Seed text/labels for the prompt slots the code actually uses. Safe to call
   # repeatedly (e.g. from db/seeds.rb or test setup) — only fills in Prompts

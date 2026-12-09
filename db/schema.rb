@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.0].define(version: 2026_12_04_000001) do
+ActiveRecord::Schema[8.0].define(version: 2026_12_09_000001) do
   create_table "article_reports", force: :cascade do |t|
     t.integer "article_id", null: false
     t.string "reason", null: false
@@ -215,6 +215,7 @@ ActiveRecord::Schema[8.0].define(version: 2026_12_04_000001) do
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.integer "current_prompt_version_id"
+    t.string "llm_model"
     t.index ["current_prompt_version_id"], name: "index_prompts_on_current_prompt_version_id"
     t.index ["key"], name: "index_prompts_on_key", unique: true
   end
