@@ -9,11 +9,15 @@
       label: "Kind", param: :kind,
       options: Task::KINDS.map { |k| [k, k.capitalize] },
       counts: @kind_counts, cross_counts: @kind_counts_in_status %>
+<%= render "admin/shared/filter_group",
+      label: "Model", param: :model,
+      options: @model_counts.keys.map { |model_name| [ model_name, tag.code(model_name, class: "text-reset") ] },
+      counts: @model_counts, cross_counts: @model_counts_in_filters %>
 <%= render "admin/shared/filter_search", placeholder: "Search article title / description…" %>
 
 <p class="text-muted small">
-  Tasks are claimed and processed by an external worker client over the protected
-  task API. Nothing is processed here in the web app.
+  Tasks run on llmondemand (llmarkt): each is submitted when created and completed by its webhook.
+  Nothing is processed here in the web app.
 </p>
 
 <%= form_with url: bulk_prioritize_admin_tasks_path, method: :patch, id: "bulk_priority_form",

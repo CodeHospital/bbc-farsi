@@ -11,19 +11,24 @@ class Admin::TasksController < Admin::BaseController
     "created"  => "tasks.created_at"
   }.freeze
 
+  # Toggle filters on the Task Queue page (query param = column).
+  FILTER_COLUMNS = %i[status kind model].freeze
+
   def index
-    tasks = Task.includes(:target).order(sort_clause)
-    tasks = tasks.where(status: params[:status]) if params[:status].present?
-    tasks = tasks.where(kind: params[:kind])     if params[:kind].present?
+    tasks = filtered_tasks.includes(:target).order(sort_clause)
     tasks = filter_by_article_text(tasks, params[:q]) if params[:q].present?
 
-    @counts = Task.group(:status).count
-    @kind_counts = Task.group(:kind).count
-    # Cross-filtered counts: status counts within the selected kind, and kind
-    # counts within the selected status. Nil when that filter isn't active, so
-    # the badges fall back to plain totals.
-    @status_counts_in_kind = Task.where(kind: params[:kind]).group(:status).count if params[:kind].present?
-    @kind_counts_in_status = Task.where(status: params[:status]).group(:kind).count if params[:status].present?
+    @counts       = Task.group(:status).count
+    @kind_counts  = Task.group(:kind).count
+    # The task's own model (a request may also name another one, see
+    # Task#apply_prompt_models). Most used first.
+    @model_counts = Task.group(:model).count.sort_by { |model_name, task_count| [ -task_count, model_name ] }.to_h
+    # Cross-filtered counts: each group's counts within the other active
+    # filters. Nil when no other filter is active, so the badges fall back to
+    # plain totals.
+    @status_counts_in_kind = cross_filtered_counts(:status)
+    @kind_counts_in_status = cross_filtered_counts(:kind)
+    @model_counts_in_filters = cross_filtered_counts(:model)
 
     @pagy, @tasks = pagy(tasks)
   end
@@ -83,6 +88,20 @@ class Admin::TasksController < Admin::BaseController
   private
 
   def set_task = @task = Task.includes(:target).find(params[:id])
+
+  def active_filters(except: nil)
+    FILTER_COLUMNS.excluding(except).index_with { |column| params[column].presence }.compact
+  end
+
+  def filtered_tasks(except: nil) = Task.where(active_filters(except:))
+
+  # { value => count } of `column` within the other active filters, or nil
+  # when none of them is active.
+  def cross_filtered_counts(column)
+    return if active_filters(except: column).empty?
+
+    filtered_tasks(except: column).group(column).count
+  end
 
   # Default: priority DESC (highest first), tiebroken by newest.
   # Any explicit sort param overrides, with priority as a secondary tiebreaker.

@@ -19,6 +19,27 @@ class Admin::TasksControllerTest < ActionDispatch::IntegrationTest
     assert_select "a[href=?]", admin_task_path(translate_task), count: 0
   end
 
+  test "filters by model and shows each model's count within the other filters" do
+    qwen_task  = create_task(kind: "rewrite", status: "failed")
+    qwen_task.update_columns(model: "qwen3:14b")
+    llama_task = create_task(kind: "rewrite", status: "completed")
+    llama_task.update_columns(model: "llama3:70b")
+    other_kind_task = create_task(kind: "translate", status: "failed")
+    other_kind_task.update_columns(model: "llama3:70b")
+
+    get admin_tasks_path(model: "llama3:70b")
+    assert_response :success
+    assert_select "a[href=?]", admin_task_path(llama_task)
+    assert_select "a[href=?]", admin_task_path(other_kind_task)
+    assert_select "a[href=?]", admin_task_path(qwen_task), count: 0
+    assert_select "a[aria-pressed=true][href=?]", admin_tasks_path, text: /llama3:70b/
+
+    get admin_tasks_path(model: "llama3:70b", kind: "rewrite")
+    assert_select "tbody tr", count: 1
+    # Model badges count within the selected kind: llama3:70b has 1 of 2 tasks in rewrite.
+    assert_select "a[aria-pressed=true]", text: %r{llama3:70b\s*1/2}
+  end
+
   test "an active filter toggles off (links back to the cleared list)" do
     create_task(kind: "rewrite", status: "failed")
 

@@ -2,6 +2,14 @@
 
 All notable changes to this project will be documented in this file.
 
+## 2026-12-09 — Task Queue: filter by model
+
+- User prompt: "admin should be able to filter Task Queue with model".
+- `/admin/tasks` has a **Model** filter row under Status and Kind: one toggle button per model used by any task, most used first, with counts. It filters on the task's model, which for a task with two prompts is the first request's model.
+- All three filter rows combine, and each row's badges show "within the other filters / total" when another filter is active (status and kind now also count within the selected model).
+- The stale "processed by an external worker client" note now says tasks run on llmondemand.
+- 1 new test; no migration.
+
 ## 2026-12-09 — `tag` and `feature` prompts removed
 
 - User prompt: "prompt analyze is doing the tagging, do we need tag prompt? also feature prompt is not used either".

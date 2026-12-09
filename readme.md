@@ -531,7 +531,7 @@ translations: word diffs of each manual change plus edit-approval proposals
 | `/admin/telegram_channels` | Manage channels on any Telegram-compatible provider (provider, API URL, token, enable, autopost) *(admin-only)* |
 | `/admin/telegram_posts` | Channel posts: **Scheduled** tab (each channel's queue in delivery order with estimated send windows) and **History** tab (posted/failed posts, filter by status/channel); click a post for details |
 | `/admin/prompts` | Edit prompt wording (editors too, versioned) and pick each prompt's llmondemand model *(model: admin-only)* |
-| `/admin/tasks` | Task queue — status/kind filters, request/response inspector, retry |
+| `/admin/tasks` | Task queue — status/kind/model filters, request/response inspector, retry |
 | `/admin/pending_edits` | Review queue for edits by editors flagged "Edits need approval" — diff, approve, reject (restricted editors see their own as **My Edits**) |
 | `/admin/skip_phrases` | Phrases (matched against entry title or URL, case-insensitive) that make feed ingestion skip an entry *(admin-only)* |
 | `/admin/users` | Manage admin/editor accounts *(admin-only)* |
