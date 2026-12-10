@@ -22,11 +22,12 @@ class Admin::ArticlesController < Admin::BaseController
     articles = base.eager_load(:feed) # LEFT JOIN needed for feed-name sort/filter
     articles = articles.where(status: params[:status])   if params[:status].present?
     articles = articles.where(feed_id: params[:feed_id]) if params[:feed_id].present?
+    articles = articles.where(feeds: { publisher_id: params[:publisher_id] }) if params[:publisher_id].present?
     articles = articles.where.not(status: "posted")      if params[:hide_posted] == "1"
     articles = search_articles(articles, params[:q]) if params[:q].present?
 
     @pagy, @articles = pagy(articles.order(sort_clause))
-    @feeds = Feed.order(:name)
+    load_feed_filter_options
 
     # Preload one published translation per displayed article for portal preview links.
     article_ids = @articles.map(&:id)
@@ -234,6 +235,20 @@ class Admin::ArticlesController < Admin::BaseController
   end
 
   private
+
+  # Feed and publisher pickers for the filter bar: feeds grouped by publisher
+  # (publishers A–Z, feeds A–Z), with each publisher's article count.
+  def load_feed_filter_options
+    feeds = Feed.includes(:publisher).to_a
+    @feeds_by_publisher = feeds.group_by(&:publisher)
+                               .sort_by { |publisher, _feeds| publisher.name.downcase }
+                               .map { |publisher, publisher_feeds| [ publisher, publisher_feeds.sort_by { |feed| feed.name.to_s.downcase } ] }
+    @publisher_counts = feeds.each_with_object(Hash.new(0)) do |feed, counts|
+      counts[feed.publisher_id] += @feed_counts[feed.id].to_i
+    end
+    @selected_feed      = feeds.find { |feed| feed.id.to_s == params[:feed_id].to_s }
+    @selected_publisher = @feeds_by_publisher.map(&:first).find { |publisher| publisher.id.to_s == params[:publisher_id].to_s }
+  end
 
   # Text search over the article's own title and description and any of its
   # translations' title and body (the Persian description), in any language.

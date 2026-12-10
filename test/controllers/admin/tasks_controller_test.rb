@@ -101,6 +101,20 @@ class Admin::TasksControllerTest < ActionDispatch::IntegrationTest
     assert_select "a[href=?]", admin_task_path(other_task), count: 0
   end
 
+  test "search also matches the text of the article's translations" do
+    article     = create_article(attrs: { title: "Budget" })
+    rewrite     = create_rewrite(article:)
+    translation = create_translation(rewrite:, attrs: { translated_title: "بودجه", translated_body: "**مالیات:** افزایش" })
+    analyze_task   = Task.create!(kind: "analyze",   status: "pending", model: "m", target: article)
+    translate_task = Task.create!(kind: "translate", status: "pending", model: "m", target: translation)
+    other_task     = create_task(kind: "rewrite")
+
+    get admin_tasks_path(q: "مالیات")
+    assert_select "a[href=?]", admin_task_path(analyze_task)
+    assert_select "a[href=?]", admin_task_path(translate_task)
+    assert_select "a[href=?]", admin_task_path(other_task), count: 0
+  end
+
   test "search composes with the kind filter" do
     article = create_article(attrs: { title: "Eclipse season" })
     kept    = Task.create!(kind: "rewrite",   status: "pending", model: "m", target: create_rewrite(article: article))

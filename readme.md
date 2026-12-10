@@ -183,7 +183,8 @@ credential is no longer read.
 The admin "debug curl" panels show the llmondemand `POST /jobs` request for a
 rewrite/translation, with the key left as `$LLMARKT_API_KEY`.
 
-Browse the queue at **`/admin/tasks`** — filter by status/kind/model, inspect a
+Browse the queue at **`/admin/tasks`** — filter by status/kind/model, search
+the article's or its translations' title/description, inspect a
 task's requests/responses, and retry failed tasks. Admins also get **Bulk
 change**, which applies to every task matching the current filters (at least
 one filter or a search is required; completed tasks are never changed):
@@ -547,7 +548,7 @@ translations: word diffs of each manual change plus edit-approval proposals
 |---|---|
 | `/admin` | Dashboard — counts and recent activity |
 | `/admin/feeds` | Manage RSS feeds *(admin-only)* |
-| `/admin/articles` | Browse articles, trigger rewrite; search covers the article's title/description and its translations' title/description, English or Persian |
+| `/admin/articles` | Browse articles (filter by publisher, feed, status, posted/archived), trigger rewrite; search covers the article's title/description and its translations' title/description, English or Persian |
 | `/admin/rewrites` | View/edit rewrites, activate versions, edit history |
 | `/admin/translations` | View/edit translations, post to Telegram, flag for manual edit, edit history; search covers article and translation title/description |
 | `/admin/telegram_channels` | Manage channels on any Telegram-compatible provider (provider, API URL, token, enable, autopost) *(admin-only)* |

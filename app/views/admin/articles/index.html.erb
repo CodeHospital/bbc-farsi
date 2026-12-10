@@ -1,94 +1,200 @@
-<div class="d-flex justify-content-between align-items-center mb-3">
-  <h2>Articles</h2>
+<%
+  # Filter params kept when a single filter is removed or changed.
+  filter_params = request.query_parameters.except("page", "trigger_fetch")
+  feed_count_label = ->(count) { number_with_delimiter(count.to_i) }
+%>
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+  <h2 class="mb-0">
+    Articles
+    <span class="text-muted fs-6 fw-normal"><%= number_with_delimiter(@pagy.count) %> matching</span>
+  </h2>
   <div class="d-flex gap-2">
-    <%= button_to "⚖ Analyze unanalyzed", analyze_missing_admin_articles_path, method: :post,
-          class: "btn btn-outline-secondary",
-          title: "Queue an AI bias/fact analysis for every non-archived article that has none yet",
-          data: { turbo_confirm: "Queue an AI analysis for every non-archived article without one?" } %>
-    <% if current_user&.admin? %>
-      <%= button_to "↻ Reanalyze all", reanalyze_all_admin_articles_path, method: :post,
-            class: "btn btn-outline-secondary",
-            title: "Queue a fresh AI bias/fact analysis for every non-archived article (low priority; already-queued ones are skipped)",
-            data: { turbo_confirm: "Re-analyze ALL non-archived articles? Existing analyses are replaced as the tasks finish. The tasks run after new articles' work." } %>
+    <div class="dropdown">
+      <button class="btn btn-outline-secondary dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false">
+        <i class="bi bi-bar-chart"></i> Analysis
+      </button>
+      <div class="dropdown-menu dropdown-menu-end">
+        <%= button_to analyze_missing_admin_articles_path, method: :post, class: "dropdown-item",
+              title: "Queue an AI bias/fact analysis for every non-archived article that has none yet",
+              data: { turbo_confirm: "Queue an AI analysis for every non-archived article without one?" } do %>
+          ⚖ Analyze unanalyzed
+        <% end %>
+        <% if current_user&.admin? %>
+          <%= button_to reanalyze_all_admin_articles_path, method: :post, class: "dropdown-item",
+                title: "Queue a fresh AI bias/fact analysis for every non-archived article (low priority; already-queued ones are skipped)",
+                data: { turbo_confirm: "Re-analyze ALL non-archived articles? Existing analyses are replaced as the tasks finish. The tasks run after new articles' work." } do %>
+            ↻ Reanalyze all
+          <% end %>
+        <% end %>
+      </div>
+    </div>
+    <%= button_to admin_articles_path, method: :get, params: { trigger_fetch: 1 }, class: "btn btn-primary" do %>
+      <i class="bi bi-arrow-repeat"></i> Fetch feeds now
     <% end %>
-    <%= button_to "▶ Fetch Feeds Now", admin_articles_path, method: :get,
-          params: { trigger_fetch: 1 }, class: "btn btn-outline-primary" %>
   </div>
 </div>
 
-<%= render "admin/shared/filter_group",
-      label: "Status", param: :status,
-      options: Article::STATUSES.map { |s| [s, s.capitalize] },
-      counts: @status_counts,
-      badge_class: ->(value) { "badge-status-#{value}" } %>
-<%= render "admin/shared/filter_group",
-      label: "Feed", param: :feed_id,
-      options: @feeds.map { |feed| [feed.id, feed.title] },
-      counts: @feed_counts %>
-<div class="mb-2">
-  <span class="text-muted small me-1">Other:</span>
-  <%= render "admin/shared/filter_toggle", param: :hide_posted, label: "Hide posted" %>
-  <%= render "admin/shared/filter_toggle", param: :archived, label: "Show archived" %>
+<div class="card mb-3">
+  <div class="card-body py-2">
+    <%= form_with url: admin_articles_path, method: :get, id: "article_filters",
+          class: "row g-2 align-items-center",
+          data: { controller: "auto-submit", action: "change->auto-submit#submit", turbo_action: "advance" } do %>
+      <% %w[status sort dir].each do |kept_param| %>
+        <%= hidden_field_tag kept_param, params[kept_param], id: nil if params[kept_param].present? %>
+      <% end %>
+
+      <div class="col-12 col-lg-4">
+        <div class="input-group input-group-sm">
+          <span class="input-group-text"><i class="bi bi-search"></i></span>
+          <%= search_field_tag :q, params[:q], class: "form-control",
+                placeholder: "Search title / description, English or Persian…", aria: { label: "Search" } %>
+        </div>
+      </div>
+
+      <div class="col-6 col-lg-2">
+        <%= select_tag :publisher_id,
+              options_for_select(@feeds_by_publisher.map { |publisher, _feeds|
+                [ "#{publisher.name} (#{feed_count_label.call(@publisher_counts[publisher.id])})", publisher.id ]
+              }, params[:publisher_id]),
+              include_blank: "All publishers", class: "form-select form-select-sm", aria: { label: "Publisher" } %>
+      </div>
+
+      <div class="col-6 col-lg-3">
+        <%
+          feed_groups = @feeds_by_publisher
+          feed_groups = feed_groups.select { |publisher, _feeds| publisher.id.to_s == params[:publisher_id].to_s } if params[:publisher_id].present?
+        %>
+        <select name="feed_id" class="form-select form-select-sm" aria-label="Feed">
+          <option value="">All feeds</option>
+          <% feed_groups.each do |publisher, publisher_feeds| %>
+            <optgroup label="<%= publisher.name %>">
+              <% publisher_feeds.each do |feed| %>
+                <option value="<%= feed.id %>" <%= "selected" if feed.id.to_s == params[:feed_id].to_s %>>
+                  <%= feed.name %> (<%= feed_count_label.call(@feed_counts[feed.id]) %>)<%= " — disabled" unless feed.enabled? %>
+                </option>
+              <% end %>
+            </optgroup>
+          <% end %>
+        </select>
+      </div>
+
+      <div class="col-12 col-lg-3 d-flex flex-wrap align-items-center gap-3">
+        <div class="form-check form-switch mb-0">
+          <%= check_box_tag :hide_posted, "1", params[:hide_posted] == "1", class: "form-check-input", id: "filter_hide_posted" %>
+          <label class="form-check-label small" for="filter_hide_posted">Hide posted</label>
+        </div>
+        <div class="form-check form-switch mb-0">
+          <%= check_box_tag :archived, "1", params[:archived] == "1", class: "form-check-input", id: "filter_archived" %>
+          <label class="form-check-label small" for="filter_archived">Archived</label>
+        </div>
+      </div>
+      <noscript><div class="col-auto"><button class="btn btn-sm btn-outline-secondary">Apply</button></div></noscript>
+    <% end %>
+
+    <div class="mt-2">
+      <%= render "admin/shared/filter_group",
+            label: "Status", param: :status,
+            options: Article::STATUSES.map { |status| [ status, status.capitalize ] },
+            counts: @status_counts,
+            badge_class: ->(value) { "badge-status-#{value}" } %>
+    </div>
+
+    <%
+      active_filter_chips = []
+      active_filter_chips << [ "Search: “#{params[:q]}”", "q" ] if params[:q].present?
+      active_filter_chips << [ "Publisher: #{@selected_publisher.name}", "publisher_id" ] if @selected_publisher
+      active_filter_chips << [ "Feed: #{@selected_feed.name}", "feed_id" ] if @selected_feed
+      active_filter_chips << [ "Status: #{params[:status]}", "status" ] if params[:status].present?
+      active_filter_chips << [ "Hide posted", "hide_posted" ] if params[:hide_posted] == "1"
+      active_filter_chips << [ "Archived", "archived" ] if params[:archived] == "1"
+    %>
+    <% if active_filter_chips.any? %>
+      <div class="d-flex flex-wrap align-items-center gap-1 mt-1" id="active_article_filters">
+        <span class="text-muted small me-1">Active:</span>
+        <% active_filter_chips.each do |chip_label, chip_param| %>
+          <%= link_to url_for(filter_params.except(chip_param)), class: "badge rounded-pill text-bg-light border text-decoration-none",
+                title: "Remove this filter" do %>
+            <%= chip_label %> <i class="bi bi-x"></i>
+          <% end %>
+        <% end %>
+        <%= link_to "Reset all", admin_articles_path(filter_params.slice("sort", "dir")), class: "small ms-1" %>
+      </div>
+    <% end %>
+  </div>
 </div>
-<%= render "admin/shared/filter_search", placeholder: "Search title / description, English or Persian…" %>
 
 <%= form_with url: bulk_rewrite_admin_articles_path, method: :post, id: "bulk_articles_form",
-      class: "card card-body py-2 mb-3" do %>
-  <div class="d-flex flex-wrap align-items-center gap-2">
-    <span class="text-muted small">
-      Bulk actions for <strong><span data-bulk-count="articles">0</span></strong> selected article(s):
-    </span>
-    <button type="submit" formaction="<%= bulk_rewrite_admin_articles_path %>" class="btn btn-sm btn-outline-info">Rewrite</button>
-    <button type="submit" formaction="<%= bulk_translate_admin_articles_path %>" class="btn btn-sm btn-outline-primary">Translate</button>
-    <button type="submit" formaction="<%= bulk_analyze_admin_articles_path %>" class="btn btn-sm btn-outline-secondary">Analyze</button>
-  </div>
+      class: "d-flex flex-wrap align-items-center gap-2 mb-2 small" do %>
+  <span class="text-muted">
+    <strong><span data-bulk-count="articles">0</span></strong> selected:
+  </span>
+  <button type="submit" formaction="<%= bulk_rewrite_admin_articles_path %>" class="btn btn-sm btn-outline-info">Rewrite</button>
+  <button type="submit" formaction="<%= bulk_translate_admin_articles_path %>" class="btn btn-sm btn-outline-primary">Translate</button>
+  <button type="submit" formaction="<%= bulk_analyze_admin_articles_path %>" class="btn btn-sm btn-outline-secondary">Analyze</button>
 <% end %>
 
-<table class="table table-hover table-sm">
-  <thead>
-    <tr>
-      <th><input type="checkbox" data-bulk-select-all="articles" class="form-check-input" title="Select all"></th>
-      <th><%= sort_link "title", "Title" %></th>
-      <th><%= sort_link "feed", "Feed" %></th>
-      <th><%= sort_link "published", "Published" %></th>
-      <th><%= sort_link "status", "Status" %></th>
-      <th>Bias / Facts</th>
-      <th></th>
-    </tr>
-  </thead>
-  <tbody>
-    <% @articles.each do |article| %>
+<div class="table-responsive">
+  <table class="table table-hover table-sm align-middle">
+    <thead>
       <tr>
-        <td>
-          <%= check_box_tag "article_ids[]", article.id, false,
-                id: "article_select_#{article.id}", form: "bulk_articles_form",
-                class: "form-check-input bulk-select", data: { bulk_group: "articles" } %>
-        </td>
-        <td>
-          <%= link_to article.title.truncate(80), admin_article_path(article),
-                class: ("posted-title" if article.status == "posted") %>
-        </td>
-        <td><span class="badge bg-secondary"><%= article.feed&.name %></span></td>
-        <td><small><%= article.published_at&.strftime("%b %d %H:%M") %></small></td>
-        <td><%= render "admin/shared/status_badge", status: article.status %></td>
-        <td><%= render "admin/shared/analysis_badges", article: %></td>
-        <td class="text-end text-nowrap">
-          <% portal_tr = @portal_translation_by_article_id[article.id] %>
-          <% if portal_tr %>
-            <%= link_to "🇮🇷", portal_route(:news, id: portal_tr.seo_param), target: "_blank",
-                  class: "btn btn-xs btn-outline-secondary me-1", title: "Preview in Persian portal" %>
-          <% else %>
-            <%= button_to "⬆ FA", bump_priority_admin_article_path(article), method: :post,
-                  class: "btn btn-xs btn-outline-warning me-1",
-                  title: "No Persian translation yet — bump pending task priorities to process sooner" %>
-          <% end %>
-          <%= link_to "🌐", portal_route(:news, id: ArticleStory.new(article).seo_param, lang: "en"), target: "_blank",
-                class: "btn btn-xs btn-outline-secondary me-1", title: "Preview in English portal" %>
-          <%= button_to "Rewrite", rewrite_admin_article_path(article), method: :post,
-                class: "btn btn-xs btn-outline-info" %>
-        </td>
+        <th style="width:2rem"><input type="checkbox" data-bulk-select-all="articles" class="form-check-input" title="Select all"></th>
+        <th>
+          <%= sort_link "title", "Title" %>
+          <span class="text-muted small fw-normal">· <%= sort_link "feed", "feed" %></span>
+        </th>
+        <th class="text-nowrap"><%= sort_link "published", "Published" %></th>
+        <th><%= sort_link "status", "Status" %></th>
+        <th>Bias / Facts</th>
+        <th></th>
       </tr>
-    <% end %>
-  </tbody>
-</table>
+    </thead>
+    <tbody>
+      <% if @articles.empty? %>
+        <tr><td colspan="6" class="text-center text-muted py-4">No articles match these filters.</td></tr>
+      <% end %>
+      <% @articles.each do |article| %>
+        <tr>
+          <td>
+            <%= check_box_tag "article_ids[]", article.id, false,
+                  id: "article_select_#{article.id}", form: "bulk_articles_form",
+                  class: "form-check-input bulk-select", data: { bulk_group: "articles" } %>
+          </td>
+          <td style="min-width:18rem">
+            <%= link_to article.title.truncate(110), admin_article_path(article),
+                  class: [ "fw-medium", ("posted-title" if article.status == "posted") ] %>
+            <% if article.feed %>
+              <div class="small text-muted">
+                <%= link_to article.feed.publisher.name, url_for(filter_params.except("page", "feed_id").merge("publisher_id" => article.feed.publisher_id)),
+                      class: "link-secondary text-decoration-none", title: "Only this publisher" %>
+                ·
+                <%= link_to article.feed.name, url_for(filter_params.except("page").merge("feed_id" => article.feed_id)),
+                      class: "link-secondary text-decoration-none", title: "Only this feed" %>
+              </div>
+            <% end %>
+          </td>
+          <td class="text-nowrap small text-muted" title="<%= article.published_at %>">
+            <%= article.published_at&.strftime("%b %d %H:%M") %>
+          </td>
+          <td><%= render "admin/shared/status_badge", status: article.status %></td>
+          <td><%= render "admin/shared/analysis_badges", article: %></td>
+          <td class="text-end text-nowrap">
+            <% portal_tr = @portal_translation_by_article_id[article.id] %>
+            <% if portal_tr %>
+              <%= link_to "🇮🇷", portal_route(:news, id: portal_tr.seo_param), target: "_blank",
+                    class: "btn btn-xs btn-outline-secondary me-1", title: "Preview in Persian portal" %>
+            <% else %>
+              <%= button_to "⬆ FA", bump_priority_admin_article_path(article), method: :post,
+                    class: "btn btn-xs btn-outline-warning me-1", form_class: "d-inline-block",
+                    title: "No Persian translation yet — bump pending task priorities to process sooner" %>
+            <% end %>
+            <%= link_to "🌐", portal_route(:news, id: ArticleStory.new(article).seo_param, lang: "en"), target: "_blank",
+                  class: "btn btn-xs btn-outline-secondary me-1", title: "Preview in English portal" %>
+            <%= button_to "Rewrite", rewrite_admin_article_path(article), method: :post,
+                  class: "btn btn-xs btn-outline-info", form_class: "d-inline-block" %>
+          </td>
+        </tr>
+      <% end %>
+    </tbody>
+  </table>
+</div>
 <%= render "admin/shared/pagination", pagy: @pagy %>

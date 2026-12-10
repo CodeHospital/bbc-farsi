@@ -161,12 +161,21 @@ class Admin::TasksController < Admin::BaseController
     end
   end
 
-  # Filter tasks whose target's article matches the free-text query. `target` is
+  # Filter tasks whose target's article (or one of its translations) matches the free-text query. `target` is
   # polymorphic (Rewrite, Translation, or the Article itself for `analyze`),
   # so resolve matching article ids first, then the rewrite/translation ids
   # that point at them.
   def filter_by_article_text(tasks, query)
-    article_ids     = Article.where("LOWER(title) LIKE LOWER(:q) OR LOWER(description) LIKE LOWER(:q)", q: "%#{query}%").pluck(:id)
+    search_pattern = "%#{Article.sanitize_sql_like(query.strip)}%"
+    # The article's own title/description, or any of its translations'
+    # title/description (body), English or Persian.
+    article_ids = Article.where(
+      "LOWER(articles.title) LIKE LOWER(:pattern) ESCAPE '\\' OR LOWER(articles.description) LIKE LOWER(:pattern) ESCAPE '\\'",
+      pattern: search_pattern
+    ).pluck(:id) | Translation.where(
+      "LOWER(translated_title) LIKE LOWER(:pattern) ESCAPE '\\' OR LOWER(translated_body) LIKE LOWER(:pattern) ESCAPE '\\'",
+      pattern: search_pattern
+    ).distinct.pluck(:article_id)
     rewrite_ids     = Rewrite.where(article_id: article_ids).pluck(:id)
     translation_ids = Translation.where(article_id: article_ids).pluck(:id)
 

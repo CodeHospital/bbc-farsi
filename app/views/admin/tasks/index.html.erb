@@ -13,7 +13,7 @@
       label: "Model", param: :model,
       options: @model_counts.keys.map { |model_name| [ model_name, tag.code(model_name, class: "text-reset") ] },
       counts: @model_counts, cross_counts: @model_counts_in_filters %>
-<%= render "admin/shared/filter_search", placeholder: "Search article title / description…" %>
+<%= render "admin/shared/filter_search", placeholder: "Search article or translation title / description…" %>
 
 <p class="text-muted small">
   Tasks run on llmondemand (llmarkt): each is submitted when created and completed by its webhook.

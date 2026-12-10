@@ -10,6 +10,35 @@ class Admin::ArticlesControllerTest < ActionDispatch::IntegrationTest
     assert_select "a[aria-pressed]" # toggle filter buttons render
   end
 
+  test "filters by publisher, and the feed picker groups feeds by publisher with counts" do
+    bbc_publisher = NewsPublisher.create!(name: "AAA Publisher")
+    other_publisher = NewsPublisher.create!(name: "ZZZ Publisher")
+    bbc_feed   = create_feed(name: "Tech", publisher: bbc_publisher)
+    other_feed = create_feed(name: "World", publisher: other_publisher)
+    bbc_article   = create_article(feed: bbc_feed)
+    other_article = create_article(feed: other_feed)
+
+    get admin_articles_path(publisher_id: bbc_publisher.id)
+    assert_response :success
+    assert_select "a[href=?]", admin_article_path(bbc_article)
+    assert_select "a[href=?]", admin_article_path(other_article), count: 0
+    assert_select "select[name=publisher_id] option[selected][value=?]", bbc_publisher.id.to_s, text: "AAA Publisher (1)"
+    # Only the chosen publisher's feeds are offered.
+    assert_select "select[name=feed_id] optgroup[label=?] option", "AAA Publisher", text: /Tech \(1\)/
+    assert_select "select[name=feed_id] optgroup[label=?]", "ZZZ Publisher", count: 0
+    assert_select "#active_article_filters a", text: /Publisher: AAA Publisher/
+  end
+
+  test "each row links to its publisher and feed as filters" do
+    feed = create_feed(name: "Science")
+    article = create_article(feed:)
+
+    get admin_articles_path(hide_posted: "1")
+    assert_select "a[href=?]", admin_articles_path(hide_posted: "1", feed_id: feed.id), text: "Science"
+    assert_select "a[href=?]", admin_articles_path(hide_posted: "1", publisher_id: feed.publisher_id), text: feed.publisher.name
+    assert_select "a[href=?]", admin_article_path(article)
+  end
+
   test "filters by status" do
     pend = create_article(attrs: { status: "pending" })
     done = create_article(attrs: { status: "posted" })

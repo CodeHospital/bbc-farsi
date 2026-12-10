@@ -2,6 +2,22 @@
 
 All notable changes to this project will be documented in this file.
 
+## 2026-12-10 — Articles page redesign for many feeds
+
+- User prompt: "https://admin.khabarestan.com/articles is very messy when we have many feeds, redesign it".
+- The row of one button per feed is replaced by a compact filter card. It has a search box, a new **Publisher** dropdown (with article counts), a **Feed** dropdown grouped by publisher (with counts; disabled feeds are marked), and **Hide posted** / **Archived** switches. It applies itself as soon as a choice changes (new `auto-submit` Stimulus controller). Picking another publisher clears the feed choice.
+- Active filters show as removable chips with a **Reset all** link. The header shows how many articles match.
+- "Analyze unanalyzed" and "Reanalyze all" moved into an **Analysis** dropdown next to **Fetch feeds now**.
+- Table: the feed column is gone. Each title has a grey "publisher · feed" line under it, and each part is a link that filters to it. An empty result shows a message. The bulk-action bar is a single slim line.
+- New `publisher_id` filter (`Admin::ArticlesController`). No migrations. 2 new tests; full suite green.
+
+## 2026-12-10 — Task Queue search also looks in translations
+
+- User prompt: "seach should also happen in translations".
+- The Task Queue (`/admin/tasks`) search now also finds tasks whose article has a translation with matching title or description (body), Persian or English. Before, it only checked the article's own title and description. This also applies to Bulk change, which uses the same search. `%` and `_` are matched literally.
+- The Articles and Translations pages already search translations (previous entry). The public Persian site's search already covers the translated title and body.
+- No migrations. 1 new test; full suite green.
+
 ## 2026-12-09 — Admin search covers article and translation descriptions
 
 - User prompt: "admin should be able to search for text in article description or in article's translation description".
