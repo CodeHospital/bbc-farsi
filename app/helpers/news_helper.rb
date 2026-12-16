@@ -556,15 +556,18 @@ module NewsHelper
 
   # Format a Date/Time as a full Jalali date string with Persian digits.
   # e.g. "۲۸ خرداد ۱۴۰۵"
-  def jalali_date_string(date_or_time)
+  # Pass include_year: false to drop the year, e.g. "۲۵ آذر".
+  def jalali_date_string(date_or_time, include_year: true)
     date    = date_or_time.respond_to?(:to_date) ? date_or_time.to_date : date_or_time
     jy, jm, jd = gregorian_to_jalali(date.year, date.month, date.day)
-    "#{to_persian_digits(jd)} #{JALALI_MONTH_NAMES_FA[jm - 1]} #{to_persian_digits(jy)}"
+    day_and_month = "#{to_persian_digits(jd)} #{JALALI_MONTH_NAMES_FA[jm - 1]}"
+    include_year ? "#{day_and_month} #{to_persian_digits(jy)}" : day_and_month
   end
 
   # Short "x ago" style timestamp for a story (Persian or English per edition).
   # Persian edition always shows calendar dates in Jalali with Persian digits.
-  def story_timestamp(time)
+  # Pass include_year: false to leave the year out of dates older than a week.
+  def story_timestamp(time, include_year: true)
     return "" unless time
 
     seconds = (Time.current - time).to_i
@@ -577,14 +580,14 @@ module NewsHelper
       elsif minutes < 60 then "#{minutes} min ago"
       elsif hours < 24   then "#{hours} hr ago"
       elsif days < 7     then "#{days} day#{'s' if days != 1} ago"
-      else time.strftime("%d %b %Y")
+      else time.strftime(include_year ? "%d %b %Y" : "%d %b")
       end
     else
       if minutes < 1     then "لحظاتی پیش"
       elsif minutes < 60 then "#{to_persian_digits(minutes)} دقیقه پیش"
       elsif hours < 24   then "#{to_persian_digits(hours)} ساعت پیش"
       elsif days < 7     then "#{to_persian_digits(days)} روز پیش"
-      else jalali_date_string(time)
+      else jalali_date_string(time, include_year: include_year)
       end
     end
   end

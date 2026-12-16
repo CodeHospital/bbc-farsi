@@ -8,19 +8,31 @@
 <% cache [story, story.article, news_lang, image_url, show_excerpt, *item_tags, current_tag] do %>
   <% category = story.article.feed&.category %>
   <% body = story_body(story) %>
+  <% title = story_title(story) %>
+  <% story_path = news_story_path(story) %>
+  <% published_at = story_time(story) %>
+  <% has_image = image_url.present? %>
+  <% meta_html = capture do %>
+    <div class="meta">
+      <i class="bi bi-clock" aria-hidden="true"></i>
+      <time datetime="<%= published_at&.iso8601 %>"><%= story_timestamp(published_at, include_year: false) %></time>
+    </div>
+  <% end %>
   <article class="post-item" style="<%= category_style(category) %>">
-    <% if image_url.present? %>
-      <%= link_to news_story_path(story), class: "thumb" do %>
-        <%= image_tag image_url, alt: story_title(story), loading: "lazy" %>
-      <% end %>
-    <% end %>
-    <div class="flex-grow-1">
-      <span class="cat-label flat"><%= category_name(category) %></span>
-      <h3 class="post-title"><%= link_to story_title(story), news_story_path(story) %></h3>
-      <div class="meta">
-        <i class="bi bi-clock"></i>
-        <time datetime="<%= story_time(story)&.iso8601 %>"><%= story_timestamp(story_time(story)) %></time>
+    <% if has_image %>
+      <%# Image column: thumbnail with the timestamp underneath it. %>
+      <div class="post-media">
+        <%= link_to story_path, class: "thumb", tabindex: -1, aria: { hidden: true } do %>
+          <%= image_tag image_url, alt: title, loading: "lazy", decoding: "async" %>
+        <% end %>
+        <%= meta_html %>
       </div>
+    <% end %>
+    <div class="post-body flex-grow-1">
+      <span class="cat-label flat"><%= category_name(category) %></span>
+      <h3 class="post-title"><%= link_to title, story_path %></h3>
+      <%# Without an image there is no media column, so the timestamp stays under the title. %>
+      <%= meta_html unless has_image %>
       <% if show_excerpt && body.present? %>
         <p class="excerpt d-none d-sm-block"><%= truncate(body, length: 120, separator: " ") %></p>
       <% end %>

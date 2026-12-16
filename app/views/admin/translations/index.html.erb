@@ -74,7 +74,7 @@
           <br />
           <small><%= t.updated_at.strftime("%b %d %H:%M") %></small></td>
         <td>
-          <%= link_to "Edit", edit_admin_translation_path(t), class: "btn btn-xs btn-outline-success" %>
+          <%= link_to "Edit", edit_admin_translation_path(t.article.latest_translation), class: "btn btn-xs btn-outline-success" %>
         </td>
       </tr>
     <% end %>

@@ -6,6 +6,9 @@
 # /en/ prefix (/en/news/…, /en/search, …). The edition is detected from the
 # optional :lang URL segment and propagated via `default_url_options`.
 class NewsController < ApplicationController
+  # How many stories the "latest news" sidebar lists (its rows are compact).
+  SIDEBAR_STORY_COUNT = 10
+
   layout "news"
 
   LANGUAGES = %w[fa en].freeze
@@ -401,7 +404,7 @@ class NewsController < ApplicationController
     @category = params[:category].presence
     @posted_article_ids = posted_article_ids
     @all_stories = posted_first(story_pool)
-    @sidebar_recent = @all_stories.first(6)
+    @sidebar_recent = @all_stories.first(SIDEBAR_STORY_COUNT)
     posted_stories, unposted_stories = @all_stories.partition { |story| posted_story?(story) }
     @posted_story_pages = fresh_stories_newest_first(posted_stories)
     @story_feeds = story_feed_profiles(unposted_stories)

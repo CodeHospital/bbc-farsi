@@ -2,6 +2,39 @@
 
 All notable changes to this project will be documented in this file.
 
+## 2026-12-16 — Timestamp fits on one line under the thumbnail
+
+- User prompt: "make post-media a little wider so meta fits in one line".
+- The image column is a little wider, so the timestamp under the thumbnail fits on one line. Widths were measured in the browser against the longest labels ("۲۳ ساعت پیش", "۵۹ دقیقه پیش", "۳۰ اردیبهشت", "59 min ago").
+  - Sidebar: 88×50 (was 64×48). The 16:9 shape keeps each row at 85px (was 83px).
+  - Mobile main column: 96×72 (was 90×66).
+  - Desktop main column: unchanged at 110×80; the labels already fit.
+- The timestamp under the thumbnail now never wraps. If it is ever too long, it is cut with "…".
+- No migrations. CSS only; checked in the browser at 1366px and 390px wide.
+
+## 2026-12-16 — Compact sidebar, 10 latest stories
+
+- User prompt: "can we make the sidebar more compact so more news are seen in the window".
+- Sidebar rows are smaller. Thumbnails are 64×48 (were 80×60). Rows have less padding. Titles are smaller, with tighter line spacing, and stop after 3 lines. The date is smaller. The category label and tag chips are hidden in the sidebar; the title still has the category colour. Block titles and category rows are tighter, and the sidebar has less space at the top on mobile.
+- Each "Latest news" row is now 83px tall. The sidebar lists 10 stories instead of 6, set by the new `NewsController::SIDEBAR_STORY_COUNT`. All 10 take about 870px.
+- The sidebar title rule now uses `.sidebar .post-item .post-title`. This selector is more specific than the mobile `.post-item` rules, so it no longer needs `!important`.
+- No migrations. Full suite green (966 runs); rubocop clean. Checked in the browser on the local dev server.
+
+## 2026-12-16 — News list rows: no year in the date
+
+- User prompt: "can we remove year from meta_html?".
+- The date in news list rows (`_post_item`) no longer shows the year: "۵ آذر" instead of "۵ آذر ۱۴۰۵" in Persian, and "26 Nov" instead of "26 Nov 2026" in English. It only shows for stories older than a week; newer ones say "x ago". The `datetime` attribute still has the full date.
+- `story_timestamp` and `jalali_date_string` now take `include_year:` (default `true`). Story pages, lead modules and overlay cards still show the year.
+- No migrations. Full suite green (966 runs).
+
+## 2026-12-16 — News list rows: timestamp under the thumbnail
+
+- User prompt: "improve my changes in @app/views/news/_post_item.html.erb".
+- The timestamp now sits under the thumbnail in a `.post-media` column. Fixed the sizing: inside the column, `.thumb`'s `flex: 0 0 110px` set its height instead of its width. The column now has a fixed width set by `--thumb-w`/`--thumb-h` (110×80, 90×66 on mobile, 80×60 in the sidebar), so the sidebar no longer needs `!important`.
+- If a story has no image, there is no media column and the timestamp stays under the title.
+- Small fixes: the thumbnail link is hidden from screen readers and skipped by Tab, since the title link goes to the same page. The clock icon is marked decorative. The image uses `decoding="async"`. The text column has `min-width: 0` so long titles cannot push the layout wider.
+- No migrations. Controller tests green (425 runs).
+
 ## 2026-12-10 — Articles page redesign for many feeds
 
 - User prompt: "https://admin.khabarestan.com/articles is very messy when we have many feeds, redesign it".
