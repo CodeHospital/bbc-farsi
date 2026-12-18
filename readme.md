@@ -119,6 +119,12 @@ the moment it is enqueued, and the result is delivered back via a webhook:
  Rails app ──POST /jobs──▶ llmondemand grid ──webhook──▶ POST /api/llm_callbacks ──▶ Rails app
 ```
 
+Every job carries llmondemand's `web_tools` flag (the model may look things up
+on the web, at most 12 lookups per run). Each prompt has its own **Web tools**
+switch, admin-only, on `/admin/prompts/:id/edit`. It is on by default and read
+each time a job is submitted. Upgrading: run `bin/rails db:migrate`
+(migration `20261218000001` adds `prompts.web_tools`).
+
 Configure it in **Rails credentials**:
 
 | Credential key | Purpose |

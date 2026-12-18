@@ -4,11 +4,12 @@
 # $LLMARKT_API_KEY shell variable — never printed. No webhook is set, so the
 # result is read back with GET /jobs/:id.
 class LlmJobCurl
-  def self.command(model:, system_prompt:, user_text:)
+  def self.command(model:, system_prompt:, user_text:, web_tools: LlmarktClient::WEB_TOOLS)
     api_url = Llmarkt.api_url || "https://www.llmondemand.com/api/v1"
     payload = JSON.pretty_generate(
       model:       model,
       model_match: Llmarkt.model_match,
+      web_tools:   web_tools,
       prompt:      [ system_prompt, user_text ].join("\n\n")
     )
     <<~SHELL.strip

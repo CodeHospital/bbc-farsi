@@ -42,6 +42,7 @@ class LlmarktClientTest < ActiveSupport::TestCase
     assert_equal "family", captured["model_match"]
     assert_equal "task-7-body", captured["tag"]
     assert_equal "https://app.test/cb", captured["webhook_url"]
+    assert_equal true, captured["web_tools"], "every job enables llmondemand web tools"
   end
 
   test "submit_job forwards priority and timeout_seconds when given" do

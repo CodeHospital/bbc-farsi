@@ -57,6 +57,7 @@ class LlmarktSubmitter
       webhook_url: callback_url(task, key),
       timeout_seconds: Task::LLMARKT_JOB_TIMEOUT.to_i,
       priority:     task.priority,
+      web_tools:   Prompt.web_tools_for_version(request["prompt_version_id"]),
       tag:         "task-#{task.article.feed.source}-#{key}"
     )
 

@@ -86,6 +86,31 @@ class Admin::PromptsControllerTest < ActionDispatch::IntegrationTest
     assert_equal "qwen3:14b", @prompt.reload.llm_model
   end
 
+  test "admin can turn a prompt's web tools off and on" do
+    log_in_as
+    assert @prompt.web_tools, "web tools default to on"
+    get edit_admin_prompt_path(@prompt)
+    assert_select "input[type=checkbox][name='prompt[web_tools]']"
+
+    patch admin_prompt_path(@prompt), params: { prompt: { name: @prompt.name, content: @prompt.current_prompt_version.content, web_tools: "0" } }
+    assert_response :redirect
+    assert_not @prompt.reload.web_tools
+
+    patch admin_prompt_path(@prompt), params: { prompt: { name: @prompt.name, content: @prompt.current_prompt_version.content, web_tools: "1" } }
+    assert @prompt.reload.web_tools
+  end
+
+  test "editors cannot change a prompt's web tools" do
+    log_in_as(create_editor_user)
+
+    get edit_admin_prompt_path(@prompt)
+    assert_select "[name='prompt[web_tools]']", count: 0
+
+    patch admin_prompt_path(@prompt), params: { prompt: { name: @prompt.name, content: @prompt.current_prompt_version.content, web_tools: "0" } }
+    assert_response :redirect
+    assert @prompt.reload.web_tools
+  end
+
   test "admin picks a prompt's model from the saved llmondemand list, without calling llmondemand" do
     LlmModel.create!(name: "qwen3:14b", display_name: "Qwen3 14B", worker_count: 3, last_offered_at: Time.current)
     log_in_as

@@ -2,6 +2,25 @@
 
 All notable changes to this project will be documented in this file.
 
+## 2026-12-18 — Web tools switch per prompt
+
+- User prompt: "web_tools should be part of every prompt model and admin can turn it on and off".
+- Each prompt has a new `web_tools` switch. It is on by default, so nothing changes until an admin turns it off.
+  - Migration `20261218000001_add_web_tools_to_prompts` adds `prompts.web_tools` (boolean, default true, not null). **Not run**: run `bin/rails db:migrate` when deploying. `db/schema.rb` is updated by hand.
+  - Admins turn it on or off on `/admin/prompts/:id/edit` ("Web tools" switch). Editors see it but can't change it. The prompt list and prompt page show an On/Off badge.
+  - `LlmarktSubmitter` reads the switch from each request's prompt (`Prompt.web_tools_for_version`) every time it submits a job. A change therefore also applies to tasks that are already queued or are resubmitted. A request without a prompt uses `LlmarktClient::WEB_TOOLS` (true).
+  - Each debug curl uses its prompt's switch (`Prompt.web_tools_for`).
+- Tests added for the switch (admin can change it, editors can't) and for the submitted value. Full suite green (970 runs).
+
+## 2026-12-18 — llmondemand web tools on every job
+
+- User prompt: "web_tools is added to llmondemand.com check the documentation and make sure we set it to true in all our calls, also tell me if i need to update the prompts manually".
+- Every llmondemand job (`POST /jobs`) now sends `web_tools: true`. The model can look things up on the web (Ollama web_search / web_fetch, at most 12 lookups per run). llmondemand's default is `false`.
+  - `LlmarktClient::WEB_TOOLS` (true) is the default of the new `web_tools:` argument of `LlmarktClient.submit_job`. All stages use it: analyze, rewrite, translate, refine.
+  - The admin "debug curl" command (`LlmJobCurl`) also includes `web_tools: true`, so it matches what is really sent.
+- Prompts need no change for the flag to work. They live in the database, and any change is made by hand on `/admin/prompts`.
+- No migrations. Test added to `llmarkt_client_test.rb`.
+
 ## 2026-12-16 — Timestamp fits on one line under the thumbnail
 
 - User prompt: "make post-media a little wider so meta fits in one line".

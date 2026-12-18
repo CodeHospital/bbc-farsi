@@ -39,6 +39,7 @@ class ArticleTranslator
     LlmJobCurl.command(
       model:,
       system_prompt: Prompt.content_for("translate"),
+      web_tools:     Prompt.web_tools_for("translate"),
       user_text:     (rewrite.rewritten_title.presence || rewrite.article.title).to_s
     )
   end
@@ -47,6 +48,7 @@ class ArticleTranslator
     LlmJobCurl.command(
       model:,
       system_prompt: Prompt.content_for("translate"),
+      web_tools:     Prompt.web_tools_for("translate"),
       user_text:     rewrite.content.to_s
     )
   end

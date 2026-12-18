@@ -15,6 +15,15 @@ module PromptsHelper
     end
   end
 
+  # "On"/"Off" badge for the prompt's llmondemand web tools switch.
+  def prompt_web_tools_badge(prompt)
+    if prompt.web_tools
+      tag.span(safe_join([ tag.i(class: "bi bi-globe"), " On" ]), class: "badge bg-success")
+    else
+      tag.span("Off", class: "badge bg-secondary")
+    end
+  end
+
   # <select> options for the admin model picker: the saved llmondemand
   # models (LlmModel), plus the prompt's own model if it isn't among them.
   def prompt_model_options(prompt, llm_models)

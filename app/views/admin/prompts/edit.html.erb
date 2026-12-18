@@ -32,10 +32,22 @@
         </div>
       <% end %>
     </div>
+    <div class="mb-3 form-check form-switch">
+      <%= f.check_box :web_tools, class: "form-check-input", role: "switch" %>
+      <%= f.label :web_tools, "Web tools", class: "form-check-label" %>
+      <div class="form-text">
+        Lets the model look things up on the web (llmondemand <code>web_tools</code>, at most 12 lookups per job).
+        Slower jobs. Applies to every job submitted from now on, queued tasks included.
+      </div>
+    </div>
   <% else %>
     <div class="mb-3">
       <span class="form-label d-block">Model</span>
       <%= prompt_model_summary(@prompt) %> <small class="text-muted">(only admins can change it)</small>
+    </div>
+    <div class="mb-3">
+      <span class="form-label d-block">Web tools</span>
+      <%= prompt_web_tools_badge(@prompt) %> <small class="text-muted">(only admins can change it)</small>
     </div>
   <% end %>
   <div class="mb-3">

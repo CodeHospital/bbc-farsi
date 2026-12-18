@@ -9,6 +9,11 @@
 #   POST  {api_url}/jobs/{id}/retry      Requeue a failed job in place (same job_id).
 #   GET   {api_url}/models               The models the grid currently offers.
 #
+# Every job carries `web_tools` (llmondemand defaults it to false): when true
+# the model can look up recent information on the web (Ollama web_search /
+# web_fetch, at most 12 lookups per run). Each prompt has its own admin switch
+# (Prompt#web_tools); WEB_TOOLS is the fallback for a request with no prompt.
+#
 # Raises LlmarktClient::Error on any non-success response or transport failure;
 # the caller leaves the task pending to be resubmitted later.
 class LlmarktClient
@@ -16,16 +21,20 @@ class LlmarktClient
 
   include HTTParty
 
+  # Fallback when a request has no prompt to take the switch from.
+  WEB_TOOLS = true
+
   # Submit a single-prompt inference job. Returns the parsed response hash,
   # e.g. { "job_id" => "uuid", "status" => "pending", "created_at" => "..." }.
-  def self.submit_job(model:, prompt:, webhook_url:, tag: nil, model_match: nil, priority: nil, timeout_seconds: nil)
+  def self.submit_job(model:, prompt:, webhook_url:, tag: nil, model_match: nil, priority: nil, timeout_seconds: nil, web_tools: WEB_TOOLS)
     raise Error, "llmarkt is not configured" unless Llmarkt.enabled?
 
     body = {
       model:       model,
       prompt:      prompt,
       model_match: model_match || Llmarkt.model_match,
-      webhook_url: webhook_url
+      webhook_url: webhook_url,
+      web_tools:   web_tools
     }
     body[:tag] = tag if tag.present?
     body[:priority] = priority if priority.present?

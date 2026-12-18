@@ -10,6 +10,7 @@
       <%= sortable_header "Key" %>
       <%= sortable_header "Name" %>
       <%= sortable_header "Model" %>
+      <%= sortable_header "Web tools" %>
       <%= sortable_header "Version", type: :number %>
       <%= sortable_header "Last updated", type: :number %>
       <th></th>
@@ -21,6 +22,7 @@
         <td><code><%= prompt.key %></code></td>
         <td><%= link_to prompt.name, admin_prompt_path(prompt) %></td>
         <td><%= prompt_model_summary(prompt) %></td>
+        <td><%= prompt_web_tools_badge(prompt) %></td>
         <td data-sort-value="<%= prompt.current_prompt_version&.number || 0 %>">
           <% if prompt.current_prompt_version %>
             <span class="badge bg-secondary">v<%= prompt.current_prompt_version.number %></span>

@@ -1,7 +1,7 @@
 # Admin/editor management of the DB-backed prompts services build LLM
 # requests from (see Prompt). Deliberately not admin-only — editors are
 # expected to tune prompt wording as part of the editorial workflow. Only an
-# admin can change a prompt's model (`llm_model`).
+# admin can change a prompt's model (`llm_model`) and web tools switch (`web_tools`).
 class Admin::PromptsController < Admin::BaseController
   before_action :set_prompt, only: %i[show edit update revert]
 
@@ -49,10 +49,10 @@ class Admin::PromptsController < Admin::BaseController
 
   # The models saved at the last refresh on /admin/settings, offered first.
   def saved_llm_models = LlmModel.order(offered: :desc, name: :asc).to_a
-  # The model override is admin-only; editors only tune wording and labels.
+  # The model and web tools switch are admin-only; editors only tune wording and labels.
   def prompt_params
     permitted_fields = %i[name description]
-    permitted_fields << :llm_model if current_user.admin?
+    permitted_fields.push(:llm_model, :web_tools) if current_user.admin?
     params.require(:prompt).permit(*permitted_fields)
   end
 end

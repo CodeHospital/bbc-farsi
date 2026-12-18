@@ -48,6 +48,24 @@ class LlmarktSubmitterTest < ActiveSupport::TestCase
     assert_equal "running", task.target.reload.status
   end
 
+  test "submit_request sends each request's prompt web_tools switch, read at submit time" do
+    Prompt.find_by!(key: "rewrite_title").update!(web_tools: false)
+    task = build_pending_rewrite_task
+    submitted_web_tools = []
+
+    LlmarktClient.stub(:submit_job, ->(**args) { submitted_web_tools << args[:web_tools]; { "job_id" => "job-#{submitted_web_tools.size}" } }) do
+      LlmarktSubmitter.submit_task(task)
+      LlmarktSubmitter.handle_callback(task.reload, "body", "Body text", job_id: "job-1")
+    end
+
+    assert_equal [ true, false ], submitted_web_tools
+  end
+
+  test "submit_request falls back to LlmarktClient::WEB_TOOLS for a request with no prompt" do
+    assert_equal LlmarktClient::WEB_TOOLS, Prompt.web_tools_for_version(nil)
+    assert_equal LlmarktClient::WEB_TOOLS, Prompt.web_tools_for_version(-1)
+  end
+
   test "submit_request sends the request's own model when its prompt overrides it" do
     Prompt.find_by!(key: "rewrite_title").update!(llm_model: "llama3:70b")
     task = build_pending_rewrite_task

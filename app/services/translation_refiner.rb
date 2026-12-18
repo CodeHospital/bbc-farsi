@@ -40,6 +40,7 @@ class TranslationRefiner
     LlmJobCurl.command(
       model:,
       system_prompt: Prompt.content_for("refine_title"),
+      web_tools:     Prompt.web_tools_for("refine_title"),
       user_text:     "Title: #{translation.translated_title}\n\nBody: #{translation.translated_body}"
     )
   end
@@ -48,6 +49,7 @@ class TranslationRefiner
     LlmJobCurl.command(
       model:,
       system_prompt: Prompt.content_for("refine_body"),
+      web_tools:     Prompt.web_tools_for("refine_body"),
       user_text:     "Title: #{translation.translated_title}\n\nBody: #{translation.translated_body}"
     )
   end

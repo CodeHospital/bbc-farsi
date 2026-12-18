@@ -26,6 +26,23 @@ class Prompt < ApplicationRecord
                  .to_h
   end
 
+  # Whether jobs built from this prompt may use llmondemand's web tools
+  # (`web_tools` column, admin switch). Read when each job is submitted, so a
+  # change also applies to queued and resubmitted tasks. A request without a
+  # known prompt falls back to LlmarktClient::WEB_TOOLS.
+  def self.web_tools_for_version(prompt_version_id)
+    return LlmarktClient::WEB_TOOLS if prompt_version_id.blank?
+
+    enabled = PromptVersion.joins(:prompt).where(id: prompt_version_id).pick("prompts.web_tools")
+    enabled.nil? ? LlmarktClient::WEB_TOOLS : enabled
+  end
+
+  # The web_tools switch of the prompt with this key (for the debug curls).
+  def self.web_tools_for(key)
+    enabled = where(key: key.to_s).pick(:web_tools)
+    enabled.nil? ? LlmarktClient::WEB_TOOLS : enabled
+  end
+
   # Raised when a task is enqueued for a stage none of whose prompts has a
   # model yet. Admin controllers turn it into a flash alert.
   class ModelMissing < StandardError; end

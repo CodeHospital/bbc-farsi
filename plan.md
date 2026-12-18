@@ -22,6 +22,7 @@ Convert the `update.rb` script into a full Rails 8 admin web app.
 - `ArticleRewriter` / `ArticleTranslator` / `TranslationRefiner` — build LLM chat
   `requests` and `process(responses)`; prompt logic only, no LLM calls
 - `LlmJobCurl` — builds the admin "debug curl" command (llmondemand `POST /jobs`, display only)
+- Every llmondemand job carries `web_tools`, taken from the request's prompt (`prompts.web_tools`, admin switch on `/admin/prompts/:id/edit`, default on, read when each job is submitted). Requests without a prompt fall back to `LlmarktClient::WEB_TOOLS` (2026-12-18)
 - `LlmModel` (table `llm_models`) — llmondemand's models as saved by the admin's Refresh on `/admin/settings` (`LlmModel.refresh_from_llmondemand!`), for the per-prompt model picker and comparison panels
 - `TelegramPoster` — sends translated message to a channel
 - `PostMarkup` — LLM Markdown (`**bold**`, `__bold__`, `# heading`) → channel markup: `html` (<b>), `asterisks` (*bold*, WhatsApp/Bale), `plain` (stripped)

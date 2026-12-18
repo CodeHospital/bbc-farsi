@@ -44,6 +44,7 @@ class ArticleRewriter
     LlmJobCurl.command(
       model:,
       system_prompt: Prompt.content_for("rewrite_body"),
+      web_tools:     Prompt.web_tools_for("rewrite_body"),
       user_text:     "Title: #{article.title}\n\n#{article.description}"
     )
   end
