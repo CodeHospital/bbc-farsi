@@ -1,11 +1,15 @@
-# Draws a story as a tall picture (the look of the site's story viewer): lead
-# image, category, Persian headline, teaser, publisher and site address.
+# Draws a story as a tall 9:16 picture: an empty band on top, the story itself
+# in a 3:4 panel (lead image, category, Persian headline, teaser), and below
+# it a line naming the source and the site.
 # Files live in storage/story_pictures and are kept for KEEP_FOR. A changed
 # headline, text or lead image gets a new file.
 class StoryPicture
-  WIDTH  = 600
-  HEIGHT = 800
-  MARGIN = 40
+  WIDTH  = 720
+  HEIGHT = 1280 # 9:16
+  CONTENT_HEIGHT = 960 # 3:4 at WIDTH
+  TOP_PADDING = 200    # empty band above the panel; the source line fills what is left below
+  MARGIN = 48
+  CANVAS_COLOR = "#111111"
   KEEP_FOR = 3.days
   WINDOW = 24.hours
   BATCH_SIZE = 10
@@ -43,7 +47,7 @@ class StoryPicture
   end
 
   def path
-    fingerprint = Digest::SHA256.hexdigest([ "#{WIDTH}x#{HEIGHT}", title, teaser, ArticleImageFetcher.stored_image_url(@article) ].join("\n"))[0, 16]
+    fingerprint = Digest::SHA256.hexdigest([ "#{WIDTH}x#{HEIGHT}/#{CONTENT_HEIGHT}/panel", title, teaser, ArticleImageFetcher.stored_image_url(@article) ].join("\n"))[0, 16]
     self.class.directory.join("#{@translation.id}-#{fingerprint}.jpg")
   end
 
@@ -79,15 +83,26 @@ class StoryPicture
 
   def draw
     load_vips
-    canvas = background.composite2(shade, :over)
-    bottom = HEIGHT - 50
-    bottom, canvas = place(canvas, "khabarestan.com  ·  #{helpers.source_name(@article.feed)}", bottom, size: 18, color: "#d0d0d0", height: 34)
-    bottom, canvas = place(canvas, teaser, bottom - 20, size: 24, color: "#eeeeee", height: 150) if teaser.present?
-    bottom, canvas = place(canvas, title, bottom - 20, size: 36, color: "#ffffff", height: 200, weight: "Bold")
-    _, canvas = place(canvas, helpers.category_name_fa(@article.feed&.category), bottom - 20, size: 21, color: "#ffffff",
-                      height: 40, weight: "Bold", badge: category_color)
-    canvas.flatten.cast(:uchar)
+    sheet = Vips::Image.black(WIDTH, HEIGHT, bands: 3).linear(0, rgb(CANVAS_COLOR)).cast(:uchar)
+      .copy(interpretation: :srgb).bandjoin(255)
+    sheet = sheet.composite2(panel, :over, x: 0, y: TOP_PADDING)
+    _, sheet = place(sheet, source_line, HEIGHT - 44, size: 22, color: "#d0d0d0", height: 40)
+    sheet.flatten.cast(:uchar)
   end
+
+  # The 3:4 panel: photo, shade, category badge, headline and teaser.
+  def panel
+    canvas = background.composite2(shade, :over)
+    bottom = CONTENT_HEIGHT - 52
+    bottom -= 28 if teaser.blank?
+    bottom, canvas = place(canvas, teaser, bottom, size: 28, color: "#eeeeee", height: 220) if teaser.present?
+    bottom, canvas = place(canvas, title, bottom - 24, size: 42, color: "#ffffff", height: 260, weight: "Bold")
+    _, canvas = place(canvas, helpers.category_name_fa(@article.feed&.category), bottom - 24, size: 24, color: "#ffffff",
+                      height: 48, weight: "Bold", badge: category_color)
+    canvas
+  end
+
+  def source_line = "منبع: #{helpers.source_name(@article.feed)}  ·  khabarestan.com"
 
   def load_vips
     return if defined?(Vips)
@@ -138,7 +153,7 @@ class StoryPicture
     source = Vips::Image.new_from_buffer(bytes, "")
     return if source.width * source.height > MAX_SOURCE_PIXELS
 
-    thumbnail = Vips::Image.thumbnail_buffer(bytes, WIDTH, height: HEIGHT, crop: :centre).colourspace(:srgb)
+    thumbnail = Vips::Image.thumbnail_buffer(bytes, WIDTH, height: CONTENT_HEIGHT, crop: :centre).colourspace(:srgb)
     thumbnail = thumbnail.flatten if thumbnail.has_alpha?
     thumbnail.bandjoin(255).copy_memory
   rescue StandardError => e
@@ -147,16 +162,16 @@ class StoryPicture
   end
 
   def plain_background
-    Vips::Image.black(WIDTH, HEIGHT, bands: 3).linear(0, rgb(category_color)).cast(:uchar)
+    Vips::Image.black(WIDTH, CONTENT_HEIGHT, bands: 3).linear(0, rgb(category_color)).cast(:uchar)
       .copy(interpretation: :srgb).bandjoin(255)
   end
 
   # Black that gets stronger towards the bottom, so white text stays readable.
   def shade
-    rows = Vips::Image.xyz(WIDTH, HEIGHT)[1]
-    alpha = ((rows - HEIGHT * 0.2) * (235.0 / (HEIGHT * 0.45)))
+    rows = Vips::Image.xyz(WIDTH, CONTENT_HEIGHT)[1]
+    alpha = ((rows - CONTENT_HEIGHT * 0.2) * (235.0 / (CONTENT_HEIGHT * 0.45)))
     alpha = (alpha > 235).ifthenelse(235, (alpha < 40).ifthenelse(40, alpha)).cast(:uchar)
-    Vips::Image.black(WIDTH, HEIGHT, bands: 3).copy(interpretation: :srgb).bandjoin(alpha)
+    Vips::Image.black(WIDTH, CONTENT_HEIGHT, bands: 3).copy(interpretation: :srgb).bandjoin(alpha)
   end
 
   def rgb(hex) = hex.delete("#").scan(/../).map { |pair| pair.to_i(16).to_f }

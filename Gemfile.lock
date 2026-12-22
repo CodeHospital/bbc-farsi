@@ -102,7 +102,7 @@ GEM
     dotenv-rails (2.8.1)
       dotenv (= 2.8.1)
       railties (>= 3.2)
-    drb (2.3.0)
+    drb (2.3.1)
     dry-core (1.2.0)
       concurrent-ruby (~> 1.0)
       logger
@@ -224,7 +224,7 @@ GEM
     nokogiri (1.19.7-x86_64-linux-gnu)
       racc (~> 1.4)
     ostruct (0.6.3)
-    pagy (43.8.12)
+    pagy (43.8.13)
       json
       uri
       yaml
@@ -296,7 +296,7 @@ GEM
       logger
       prism (>= 1.6.0)
       tsort
-    rdoc (8.1.0)
+    rdoc (8.2.0)
       erb
       prism (>= 1.6.0)
       rbs (>= 4.0.0)

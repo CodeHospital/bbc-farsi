@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file.
 
+## 2026-12-22 — Story picture is 9:16 with a 3:4 panel inside
+
+- User request: the story picture should be 9×16, with the content 3×4, empty padding above and the source explained below.
+- `StoryPicture` now draws 720×1280 (9:16): a 200 px empty dark band on top, the story panel 720×960 (3:4: photo, category, headline, teaser) and, in the strip below, the line "منبع: <publisher> · khabarestan.com". This replaces the 600×800 canvas from earlier today.
+- The layout is part of the picture's file fingerprint, so old pictures are not reused. Zips already built keep the old look until rebuilt.
+- Tests updated (size, empty band, photo sampled inside the panel). No migrations.
+
 ## 2026-12-22 — Stories showed `&quot;` instead of quotation marks
 
 - User report: stories had HTML code instead of quotation marks.

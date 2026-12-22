@@ -24,7 +24,8 @@ class StoryPictureTest < ActiveSupport::TestCase
 
   test "draws a tall picture for a story without a photo" do
     picture = Vips::Image.new_from_file(StoryPicture.new(@story).ensure!.to_s)
-    assert_equal [ 600, 800 ], [ picture.width, picture.height ]
+    assert_equal [ 720, 1280 ], [ picture.width, picture.height ]
+    assert_equal [ 17, 17, 17 ], picture.getpoint(360, 20).first(3).map(&:round), "the band above the panel is empty"
   end
 
   test "uses the lead image" do
@@ -36,7 +37,7 @@ class StoryPictureTest < ActiveSupport::TestCase
     path = Resolv.stub(:getaddresses, [ "151.101.0.81" ]) { StoryPicture.new(@story).ensure! }
 
     assert_not_equal plain, path
-    red, _, blue = Vips::Image.new_from_file(path.to_s).getpoint(360, 20)
+    red, _, blue = Vips::Image.new_from_file(path.to_s).getpoint(360, StoryPicture::TOP_PADDING + 20)
     assert_operator blue, :>, red + 100
   end
 
