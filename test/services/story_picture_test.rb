@@ -24,7 +24,7 @@ class StoryPictureTest < ActiveSupport::TestCase
 
   test "draws a tall picture for a story without a photo" do
     picture = Vips::Image.new_from_file(StoryPicture.new(@story).ensure!.to_s)
-    assert_equal [ 720, 1280 ], [ picture.width, picture.height ]
+    assert_equal [ 600, 800 ], [ picture.width, picture.height ]
   end
 
   test "uses the lead image" do

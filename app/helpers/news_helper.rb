@@ -441,7 +441,9 @@ module NewsHelper
 
   # Plain-text teaser for a story page: markdown marks stripped, cut at a word.
   def story_page_text(story, length: 260)
-    plain = strip_tags(story_body(story)).gsub(/[#*_>`]+/, "").squish
+    # strip_tags returns HTML-escaped text (&quot;, &amp;); the callers show it
+    # as plain text, so it is unescaped to avoid literal "&quot;" on screen.
+    plain = CGI.unescapeHTML(strip_tags(story_body(story))).gsub(/[#*_>`]+/, "").squish
     truncate(plain, length: length, separator: " ")
   end
 

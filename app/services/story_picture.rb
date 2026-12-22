@@ -3,9 +3,9 @@
 # Files live in storage/story_pictures and are kept for KEEP_FOR. A changed
 # headline, text or lead image gets a new file.
 class StoryPicture
-  WIDTH  = 720
-  HEIGHT = 1280
-  MARGIN = 48
+  WIDTH  = 600
+  HEIGHT = 800
+  MARGIN = 40
   KEEP_FOR = 3.days
   WINDOW = 24.hours
   BATCH_SIZE = 10
@@ -43,7 +43,7 @@ class StoryPicture
   end
 
   def path
-    fingerprint = Digest::SHA256.hexdigest([ title, teaser, ArticleImageFetcher.stored_image_url(@article) ].join("\n"))[0, 16]
+    fingerprint = Digest::SHA256.hexdigest([ "#{WIDTH}x#{HEIGHT}", title, teaser, ArticleImageFetcher.stored_image_url(@article) ].join("\n"))[0, 16]
     self.class.directory.join("#{@translation.id}-#{fingerprint}.jpg")
   end
 
@@ -80,12 +80,12 @@ class StoryPicture
   def draw
     load_vips
     canvas = background.composite2(shade, :over)
-    bottom = HEIGHT - 70
-    bottom, canvas = place(canvas, "khabarestan.com  ·  #{helpers.source_name(@article.feed)}", bottom, size: 22, color: "#d0d0d0", height: 40)
-    bottom, canvas = place(canvas, teaser, bottom - 28, size: 30, color: "#eeeeee", height: 300) if teaser.present?
-    bottom, canvas = place(canvas, title, bottom - 24, size: 46, color: "#ffffff", height: 330, weight: "Bold")
-    _, canvas = place(canvas, helpers.category_name_fa(@article.feed&.category), bottom - 24, size: 26, color: "#ffffff",
-                      height: 50, weight: "Bold", badge: category_color)
+    bottom = HEIGHT - 50
+    bottom, canvas = place(canvas, "khabarestan.com  ·  #{helpers.source_name(@article.feed)}", bottom, size: 18, color: "#d0d0d0", height: 34)
+    bottom, canvas = place(canvas, teaser, bottom - 20, size: 24, color: "#eeeeee", height: 150) if teaser.present?
+    bottom, canvas = place(canvas, title, bottom - 20, size: 36, color: "#ffffff", height: 200, weight: "Bold")
+    _, canvas = place(canvas, helpers.category_name_fa(@article.feed&.category), bottom - 20, size: 21, color: "#ffffff",
+                      height: 40, weight: "Bold", badge: category_color)
     canvas.flatten.cast(:uchar)
   end
 

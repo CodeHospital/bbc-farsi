@@ -2,6 +2,20 @@
 
 All notable changes to this project will be documented in this file.
 
+## 2026-12-22 — Stories showed `&quot;` instead of quotation marks
+
+- User report: stories had HTML code instead of quotation marks.
+- Cause: `story_page_text` used `strip_tags`, which returns HTML-escaped text. The story picture escaped it again, and the story viewer sets it as plain `textContent`, so `"` appeared as `&quot;` (and `&` as `&amp;`).
+- Fix: the text is unescaped right after `strip_tags` (`app/helpers/news_helper.rb`). Fixes both the story viewer on the site and the story pictures in the zip. The picture's file name includes the teaser text, so affected pictures are redrawn automatically; zips already built keep the bug until rebuilt.
+- No migrations.
+
+## 2026-12-22 — Story pictures in the zip are 600×800
+
+- User request: the zipped story images should be 600x800 (were 720×1280).
+- `StoryPicture` now draws 600×800 (3:4). Margins, text sizes and text-box heights were scaled so the headline, teaser and badge still fit; the photo is cropped to the new ratio.
+- The size is part of the picture's file fingerprint, so old 720×1280 files are not reused; zips built from now on get the new size (old ones are pruned after 3 days).
+- Test updated. No migrations.
+
 ## 2026-12-22 — Bold in the admin Telegram notification
 
 - User report: the admin bot's message showed literal `**…**` instead of bold in Telegram.
