@@ -5,6 +5,13 @@ class NewsHelperTest < ActionView::TestCase
 
   # ── publisher attribution ───────────────────────────────────────────────────
 
+  test "story_page_text shows quotation marks and ampersands as plain characters" do
+    story = Translation.new(translated_body: %(او گفت: "ما" و **مهم** است & بس <b>x</b>))
+
+    assert_equal 'او گفت: "ما" و مهم است & بس x', story_page_text(story)
+    assert_equal 'او گفت: "ما" و مهم است & بس x', story_page_text(story, length: 200)
+  end
+
   test "a single-publisher source is identified by SOURCE_INFO" do
     feed = Feed.new(name: "Top News", url: "https://feeds.bbci.co.uk/news/rss.xml", category: "top", source: "bbc")
 

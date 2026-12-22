@@ -6,7 +6,7 @@ All notable changes to this project will be documented in this file.
 
 - User report: stories had HTML code instead of quotation marks.
 - Cause: `story_page_text` used `strip_tags`, which returns HTML-escaped text. The story picture escaped it again, and the story viewer sets it as plain `textContent`, so `"` appeared as `&quot;` (and `&` as `&amp;`).
-- Fix: the text is unescaped right after `strip_tags` (`app/helpers/news_helper.rb`). Fixes both the story viewer on the site and the story pictures in the zip. The picture's file name includes the teaser text, so affected pictures are redrawn automatically; zips already built keep the bug until rebuilt.
+- Fix (second pass; the first attempt still showed `&quot;`): the text is unescaped right after `strip_tags`, and cut with `String#truncate` instead of the `truncate` view helper, which HTML-escapes its result again. New helper test covers it. Original note: the text is unescaped right after `strip_tags` (`app/helpers/news_helper.rb`). Fixes both the story viewer on the site and the story pictures in the zip. The picture's file name includes the teaser text, so affected pictures are redrawn automatically; zips already built keep the bug until rebuilt.
 - No migrations.
 
 ## 2026-12-22 — Story pictures in the zip are 600×800

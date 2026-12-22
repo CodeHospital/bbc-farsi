@@ -444,7 +444,8 @@ module NewsHelper
     # strip_tags returns HTML-escaped text (&quot;, &amp;); the callers show it
     # as plain text, so it is unescaped to avoid literal "&quot;" on screen.
     plain = CGI.unescapeHTML(strip_tags(story_body(story))).gsub(/[#*_>`]+/, "").squish
-    truncate(plain, length: length, separator: " ")
+    # String#truncate, not the view helper: that one HTML-escapes its result again.
+    plain.to_str.truncate(length, separator: " ")
   end
 
   # Friendly public URL for a story. Admin routes keep the plain numeric id.
