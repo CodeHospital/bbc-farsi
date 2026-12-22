@@ -164,9 +164,9 @@ class TelegramAdminNotifier
     ].compact.join(" | ")
 
     <<~TEXT.strip
-      📰 <b>#{escape(translation.translated_title)}</b>
+      📰 <b>#{escape(PostMarkup.plain(translation.translated_title))}</b>
 
-      #{escape(translation.translated_body.to_s.truncate(BODY_PREVIEW_LENGTH))}
+      #{PostMarkup.html(translation.translated_body.to_s.truncate(BODY_PREVIEW_LENGTH))}
 
       #{[ status_line, analysis_lines(article) ].compact.join("\n")}
 

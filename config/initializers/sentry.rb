@@ -29,5 +29,9 @@ Rails.application.config.to_prepare do
     # free/low-tier quota under normal traffic.
     config.traces_sample_rate = 0.1
     config.environment = Rails.env
+    # Unparseable request bodies (Rack::Multipart::BoundaryTooLongError and the
+    # other Rack::BadRequest errors) are answered with a 400 and are not app
+    # bugs (RejectUnparseableRequests). Matched with ===, so the module covers all.
+    config.excluded_exceptions += [ "Rack::BadRequest" ]
   end
 end

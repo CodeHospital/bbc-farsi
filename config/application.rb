@@ -18,6 +18,8 @@ require "rails/test_unit/railtie"
 # you've limited to :test, :development, or :production.
 Bundler.require(*Rails.groups)
 
+require_relative "../lib/reject_unparseable_requests"
+
 module Khabarestan
   class Application < Rails::Application
     # Initialize configuration defaults for originally generated Rails version.
@@ -26,7 +28,7 @@ module Khabarestan
     # Please, add to the `ignore` list any other `lib` subdirectories that do
     # not contain `.rb` files, or that should not be reloaded or eager loaded.
     # Common ones are `templates`, `generators`, or `middleware`, for example.
-    config.autoload_lib(ignore: %w[assets tasks])
+    config.autoload_lib(ignore: %w[assets tasks reject_unparseable_requests.rb]) # middleware, required above
 
     # Configuration for the application, engines, and railties goes here.
     #
@@ -42,6 +44,11 @@ module Khabarestan
     # PaperTrail (`has_paper_trail`) stores each version's prior attributes as
     # YAML in `versions.object`; reifying a version needs these non-primitive
     # classes (timestamps) allow-listed for Rails' safe YAML loader.
+    # Request bodies Rack can't parse (junk multipart from scanners, too many
+    # parts) are the client's fault: answer 400, not 500. Sentry ignores them
+    # (Rack::BadRequest in config/initializers/sentry.rb).
+    config.middleware.insert_before Rack::MethodOverride, RejectUnparseableRequests
+
     config.active_record.yaml_column_permitted_classes = [
       Symbol, Date, Time, ActiveSupport::TimeWithZone, ActiveSupport::TimeZone
     ]

@@ -2,6 +2,20 @@
 
 All notable changes to this project will be documented in this file.
 
+## 2026-12-22 — Bold in the admin Telegram notification
+
+- User report: the admin bot's message showed literal `**…**` instead of bold in Telegram.
+- Cause: `TelegramAdminNotifier#notification_text` escaped the LLM's Markdown for HTML mode but never converted it. Channel posts already did (`PostMarkup`).
+- Fix: the body preview now goes through `PostMarkup.html` (after truncation, so a cut-off marker is dropped), and the title through `PostMarkup.plain` inside its `<b>`.
+
+## 2026-12-19 — Junk request bodies get a 400, not a 500
+
+- User report: `Rack::Multipart::BoundaryTooLongError` ("multipart boundary not found within limit") on `POST https://worker.khabarestan.com/`.
+- Cause: a client (likely a scanner) sent a multipart POST whose boundary never appears. `Rack::MethodOverride` parses every POST body, before Rails' exception handling. It catches only some of Rack's parse errors, so this one reached Puma as a 500 and Sentry reported it. A PATCH or PUT got a 500 too: Rails 8.0 doesn't turn Rack's multipart errors into `ActionController::BadRequest`, and rendering the error page parses the body again and fails.
+- New middleware `RejectUnparseableRequests` (`lib/reject_unparseable_requests.rb`), inserted just before `Rack::MethodOverride`. It parses every form body first and answers **400 Bad Request** to any `Rack::BadRequest` error: bad boundary, empty body, too many parts, query limits. The rejection is logged as a warning. Rack caches the parse, so nothing is parsed twice. JSON bodies (the llmondemand webhook) are not touched.
+- Sentry now ignores `Rack::BadRequest` errors (`config/initializers/sentry.rb`).
+- Tests: `test/integration/malformed_request_test.rb` (junk POST to the worker host root, junk PATCH to an admin form). No migrations. Full suite green (972 runs).
+
 ## 2026-12-18 — Web tools switch per prompt
 
 - User prompt: "web_tools should be part of every prompt model and admin can turn it on and off".

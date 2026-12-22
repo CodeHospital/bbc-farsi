@@ -26,6 +26,7 @@ Convert the `update.rb` script into a full Rails 8 admin web app.
 - `LlmModel` (table `llm_models`) — llmondemand's models as saved by the admin's Refresh on `/admin/settings` (`LlmModel.refresh_from_llmondemand!`), for the per-prompt model picker and comparison panels
 - `TelegramPoster` — sends translated message to a channel
 - `PostMarkup` — LLM Markdown (`**bold**`, `__bold__`, `# heading`) → channel markup: `html` (<b>), `asterisks` (*bold*, WhatsApp/Bale), `plain` (stripped)
+- `RejectUnparseableRequests` (lib, Rack middleware before `Rack::MethodOverride`) — form bodies Rack can't parse (`Rack::BadRequest`) get a 400 instead of a 500; Sentry ignores them (2026-12-19)
 - `ShareHashtags` — `#<publisher> #<country>` hashtags appended to the title line of every channel post and website share text (country from `Feed::SOURCE_COUNTRY_CODES`)
 
 ### Task log + llmondemand (replaces the background job system)
