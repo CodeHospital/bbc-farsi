@@ -114,6 +114,44 @@ class StoryAnimationsControllerTest < ActionDispatch::IntegrationTest
     assert_equal [ "pending", 0 ], [ @animation.reload.status, @animation.attempts ]
   end
 
+  test "admin sends zips to the bot again, one or a whole day" do
+    log_in_as
+    @animation.update!(sent_at: 1.hour.ago)
+    get admin_story_animations_path
+    assert_select "form[action=?]", resend_admin_story_animation_path(@animation)
+    assert_select "form[action=?]", resend_run_admin_story_animations_path
+
+    post resend_admin_story_animation_path(@animation)
+    assert_redirected_to admin_story_animations_path
+    @animation.reload
+    assert_equal [ "pending", 0, nil ], [ @animation.status, @animation.attempts, @animation.sent_at ]
+    assert @animation.zip?, "the finished zip is kept, only sending is repeated"
+
+    @animation.update!(status: "done", sent_at: Time.current)
+    post resend_run_admin_story_animations_path, params: { run_id: @animation.story_animation_run_id }
+    assert_equal [ "pending", nil ], [ @animation.reload.status, @animation.sent_at ]
+  end
+
+  test "admin can plan today's zips now, but not twice for one day" do
+    log_in_as
+    assert_difference -> { StoryAnimationRun.count }, 1 do
+      post make_now_admin_story_animations_path
+    end
+    assert_no_difference -> { StoryAnimationRun.count } do
+      post make_now_admin_story_animations_path
+    end
+    assert_match(/already has zips/, flash[:alert])
+  end
+
+  test "editors cannot trigger sending" do
+    log_in_as(create_editor_user)
+    post resend_admin_story_animation_path(@animation)
+    assert_equal "done", @animation.reload.status
+    assert_no_difference -> { StoryAnimationRun.count } do
+      post make_now_admin_story_animations_path
+    end
+  end
+
   test "only admins change settings, and visitors see nothing in the admin" do
     get download_admin_story_animation_path(@animation)
     assert_redirected_to admin_login_path

@@ -107,8 +107,13 @@ Rails.application.routes.draw do
           get  :download
           get  :poster
           post :retry
+          post :resend
         end
-        collection { patch :settings }
+        collection do
+          patch :settings
+          post :make_now
+          post :resend_run
+        end
       end
 
       # Bilingual article tags (admins and unrestricted editors).

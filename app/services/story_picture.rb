@@ -1,6 +1,6 @@
 # Draws a story as a tall 9:16 picture: an empty band on top, the story itself
-# in a 3:4 panel (lead image, category, Persian headline, teaser), and below
-# it a line naming the source and the site.
+# in a 3:4 panel (lead image, category, Persian headline, teaser, publisher and
+# site address), and below it a line naming the source and the site.
 # Files live in storage/story_pictures and are kept for KEEP_FOR. A changed
 # headline, text or lead image gets a new file.
 class StoryPicture
@@ -47,7 +47,7 @@ class StoryPicture
   end
 
   def path
-    fingerprint = Digest::SHA256.hexdigest([ "#{WIDTH}x#{HEIGHT}/#{CONTENT_HEIGHT}/panel", title, teaser, ArticleImageFetcher.stored_image_url(@article) ].join("\n"))[0, 16]
+    fingerprint = Digest::SHA256.hexdigest([ "#{WIDTH}x#{HEIGHT}/#{CONTENT_HEIGHT}/panel-source2", title, teaser, ArticleImageFetcher.stored_image_url(@article) ].join("\n"))[0, 16]
     self.class.directory.join("#{@translation.id}-#{fingerprint}.jpg")
   end
 
@@ -86,23 +86,25 @@ class StoryPicture
     sheet = Vips::Image.black(WIDTH, HEIGHT, bands: 3).linear(0, rgb(CANVAS_COLOR)).cast(:uchar)
       .copy(interpretation: :srgb).bandjoin(255)
     sheet = sheet.composite2(panel, :over, x: 0, y: TOP_PADDING)
+    # Source at the right (reading start), the publisher (us) at the left end.
     _, sheet = place(sheet, source_line, HEIGHT - 44, size: 22, color: "#d0d0d0", height: 40)
+    _, sheet = place(sheet, "khabarestan.com", HEIGHT - 44, size: 22, color: "#d0d0d0", height: 40, align: :left)
     sheet.flatten.cast(:uchar)
   end
 
-  # The 3:4 panel: photo, shade, category badge, headline and teaser.
+  # The 3:4 panel: photo, shade, category badge, headline, teaser and source.
   def panel
     canvas = background.composite2(shade, :over)
     bottom = CONTENT_HEIGHT - 52
-    bottom -= 28 if teaser.blank?
-    bottom, canvas = place(canvas, teaser, bottom, size: 28, color: "#eeeeee", height: 220) if teaser.present?
+    bottom, canvas = place(canvas, "khabarestan.com  ·  #{helpers.source_name(@article.feed)}", bottom, size: 22, color: "#d0d0d0", height: 40)
+    bottom, canvas = place(canvas, teaser, bottom - 28, size: 28, color: "#eeeeee", height: 220) if teaser.present?
     bottom, canvas = place(canvas, title, bottom - 24, size: 42, color: "#ffffff", height: 260, weight: "Bold")
     _, canvas = place(canvas, helpers.category_name_fa(@article.feed&.category), bottom - 24, size: 24, color: "#ffffff",
                       height: 48, weight: "Bold", badge: category_color)
     canvas
   end
 
-  def source_line = "منبع: #{helpers.source_name(@article.feed)}  ·  khabarestan.com"
+  def source_line = "منبع: #{helpers.source_name(@article.feed)}"
 
   def load_vips
     return if defined?(Vips)
@@ -113,14 +115,15 @@ class StoryPicture
     Vips.block_untrusted(true)
   end
 
-  # Draws right-aligned text ending at `bottom`; returns [top of the text, canvas].
-  def place(canvas, text, bottom, size:, color:, height:, weight: "Regular", badge: nil)
+  # Draws text ending at `bottom`, right-aligned (the default) or at the left
+  # margin; returns [top of the text, canvas].
+  def place(canvas, text, bottom, size:, color:, height:, weight: "Regular", badge: nil, align: :right)
     return [ bottom, canvas ] if text.blank?
 
     block = text_block(text, size:, color:, height:, weight:)
     block = on_badge(block, badge) if badge
     top = bottom - block.height
-    [ top, canvas.composite2(block, :over, x: WIDTH - MARGIN - block.width, y: top) ]
+    [ top, canvas.composite2(block, :over, x: align == :left ? MARGIN : WIDTH - MARGIN - block.width, y: top) ]
   end
 
   # Pango shapes and wraps the Persian text. Too tall for its space → smaller.

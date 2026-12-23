@@ -74,6 +74,10 @@ class StoryAnimation < ApplicationRecord
 
   def retry! = update!(status: "pending", attempts: 0, error_message: nil, created_at: Time.current)
 
+  # Sends the finished zip to the admin bot again (an admin's request). The
+  # next sweep of StoryAnimationMaker does it; a missing zip file is made again.
+  def resend! = update!(status: "pending", attempts: 0, error_message: nil, sent_at: nil, created_at: Time.current)
+
   def visible? = file_key.present? && published? && zip? && self.class.without_withdrawn([ self ]).any?
 
   def hidden_stories?(live_ids) = (translation_ids - live_ids.to_a).any?

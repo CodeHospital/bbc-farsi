@@ -3,7 +3,7 @@ class Admin::StoryAnimationsController < Admin::BaseController
   include Pagy::Method
   include ServesStoryFiles
 
-  before_action :require_admin!, only: %i[update retry settings]
+  before_action :require_admin!, only: %i[update retry resend make_now resend_run settings]
 
   VIEW_DAYS = 14
 
@@ -34,6 +34,33 @@ class Admin::StoryAnimationsController < Admin::BaseController
   def retry
     StoryAnimation.where(status: "failed").find(params[:id]).retry!
     redirect_back fallback_location: admin_story_animations_path, notice: "The zip will be tried again in a few minutes."
+  end
+
+  # Send one zip to the admin bot again.
+  def resend
+    StoryAnimation.where.not(status: "empty").find(params[:id]).resend!
+    redirect_back fallback_location: admin_story_animations_path, notice: "The zip will be sent to the bot within a few minutes."
+  end
+
+  # Send every zip of one day to the admin bot again.
+  def resend_run
+    animations = StoryAnimationRun.find(params[:run_id]).story_animations.where.not(status: "empty")
+    animations.each(&:resend!)
+    redirect_back fallback_location: admin_story_animations_path,
+                  notice: "#{helpers.pluralize(animations.size, 'zip')} will be sent to the bot within a few minutes."
+  end
+
+  # Make and send the zips for the news since the last set, now, instead of
+  # waiting for the daily time. A day that already has zips keeps them.
+  def make_now
+    ends_at = Time.current
+    day = (ends_at - StoryAnimationRun::NORMAL_LENGTH / 2).to_date
+    if StoryAnimationRun.exists?(day:)
+      redirect_to admin_story_animations_path, alert: "#{day.iso8601} already has zips. Use \"Send again\" on them."
+    else
+      StoryAnimationRun.plan!(ends_at)
+      redirect_to admin_story_animations_path, notice: "Zips are planned; they will be made and sent within a few minutes."
+    end
   end
 
   def download

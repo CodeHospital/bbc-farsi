@@ -2,6 +2,23 @@
 
 All notable changes to this project will be documented in this file.
 
+## 2026-12-23 — Admin can trigger sending story zips
+
+- User request: admin should be able to trigger sending story zips.
+- Admin > Story Zips has three new buttons (admins only, editors don't see them): **Make and send zips now** (plans today's zips without waiting for the daily time; a day that already has zips is refused with a hint), **Send all again** per day, and **Send again / Send to bot** per zip.
+- Resending clears `sent_at` and sets the zip to pending (`StoryAnimation#resend!`); the existing 5-minute `StoryAnimationScheduler` sweep builds a missing file and uploads it to the admin bot. Nothing runs inside the request, because a zip upload can take minutes.
+- Routes: `resend` (member), `make_now` and `resend_run` (collection). Tests added. No migrations.
+
+## 2026-12-23 — Strip below the story panel: source right, khabarestan.com left
+
+- User request: khabarestan is the publisher, not the source; it belongs at the left end of the line.
+- The strip under the panel shows "منبع: <feed's source>" at the right and "khabarestan.com" at the left end (`StoryPicture#place` got an `align:` option). The line inside the panel is unchanged.
+
+## 2026-12-23 — Source line back inside the story panel
+
+- User request: the 3:4 panel used to carry the source line too; restore it.
+- `StoryPicture` panel again ends with "khabarestan.com · <publisher>" under the teaser, as before. The "منبع: …" line in the strip below the panel stays. Pictures are redrawn (the layout fingerprint changed).
+
 ## 2026-12-22 — Story picture is 9:16 with a 3:4 panel inside
 
 - User request: the story picture should be 9×16, with the content 3×4, empty padding above and the source explained below.

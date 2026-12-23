@@ -15,6 +15,14 @@
         <p class="text-muted small mt-2 mb-0">Zips cover the news since the last set. If you pick a time that passed less than 6 hours ago, and that day has no zips yet, they are made right away.</p>
       </div></div>
     </div>
+    <div class="col-md-6">
+      <div class="card h-100"><div class="card-body">
+        <h3 class="h6">Send zips now</h3>
+        <p class="text-muted small">Makes the zips for the news since the last set and sends them to the admin bot, without waiting for the daily time. Sending happens within a few minutes.</p>
+        <%= button_to "Make and send zips now", make_now_admin_story_animations_path, class: "btn btn-primary btn-sm",
+              form: { data: { turbo_confirm: "Make and send today's zips now?" } } %>
+      </div></div>
+    </div>
   <% end %>
   <div class="col-md-6">
     <div class="card h-100"><div class="card-body">
@@ -36,8 +44,12 @@
 <% end %>
 <% @runs.each do |run| %>
   <% animations = run.story_animations %>
-  <h3 class="h5 mt-4"><%= run.day.iso8601 %>
+  <h3 class="h5 mt-4 d-flex align-items-center gap-2 flex-wrap"><%= run.day.iso8601 %>
     <small class="text-muted"><%= pluralize(animations.size, "zip") %>, <%= pluralize(animations.sum { |animation| @views[animation.id] || 0 }, "download") %></small>
+    <% if current_user.admin? && animations.any? { |animation| animation.status != "empty" } %>
+      <%= button_to "Send all again", resend_run_admin_story_animations_path, params: { run_id: run.id }, class: "btn btn-outline-primary btn-sm",
+            form: { data: { turbo_confirm: "Send every zip of #{run.day.iso8601} to the bot again?" } } %>
+    <% end %>
   </h3>
   <div class="row g-3">
     <% animations.each do |animation| %>
@@ -64,6 +76,10 @@
                 <% if animation.file_key %>
                   <%= button_to (animation.published? ? "Hide from site" : "Show on site"), admin_story_animation_path(animation),
                         method: :patch, params: { published: animation.published? ? "0" : "1" }, class: "btn btn-outline-secondary btn-sm" %>
+                <% end %>
+                <% if animation.status != "empty" %>
+                  <%= button_to (animation.sent_at ? "Send again" : "Send to bot"), resend_admin_story_animation_path(animation),
+                        class: "btn btn-outline-primary btn-sm" %>
                 <% end %>
                 <% if animation.status == "failed" %>
                   <%= button_to "Try again", retry_admin_story_animation_path(animation), class: "btn btn-outline-primary btn-sm" %>
