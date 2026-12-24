@@ -47,7 +47,7 @@ class StoryPicture
   end
 
   def path
-    fingerprint = Digest::SHA256.hexdigest([ "#{WIDTH}x#{HEIGHT}/#{CONTENT_HEIGHT}/panel-source2", title, teaser, ArticleImageFetcher.stored_image_url(@article) ].join("\n"))[0, 16]
+    fingerprint = Digest::SHA256.hexdigest([ "#{WIDTH}x#{HEIGHT}/#{CONTENT_HEIGHT}/panel-source-3", title, teaser, ArticleImageFetcher.stored_image_url(@article) ].join("\n"))[0, 16]
     self.class.directory.join("#{@translation.id}-#{fingerprint}.jpg")
   end
 
@@ -99,7 +99,10 @@ class StoryPicture
   def panel
     canvas = background.composite2(shade, :over)
     bottom = CONTENT_HEIGHT - 52
-    bottom, canvas = place(canvas, "khabarestan.com  ·  #{helpers.source_name(@article.feed)}", bottom, size: 22, color: "#d0d0d0", height: 40)
+    # Publisher (us) at the left end, the source at the right, on one line.
+    source_top, canvas = place(canvas, helpers.source_name(@article.feed), bottom, size: 22, color: "#d0d0d0", height: 40)
+    site_top, canvas = place(canvas, "khabarestan.com", bottom, size: 22, color: "#d0d0d0", height: 40, align: :left)
+    bottom = [ source_top, site_top ].min
     bottom, canvas = place(canvas, teaser, bottom - 28, size: 28, color: "#eeeeee", height: 220) if teaser.present?
     bottom, canvas = place(canvas, title, bottom - 24, size: 42, color: "#ffffff", height: 260, weight: "Bold")
     _, canvas = place(canvas, helpers.category_name_fa(@article.feed&.category), bottom - 24, size: 24, color: "#ffffff",

@@ -2,6 +2,11 @@
 
 All notable changes to this project will be documented in this file.
 
+## 2026-12-24 — khabarestan.com at the left in the panel too
+
+- User request: move the khabarestan.com in the middle of the story picture to the left as well.
+- In the 3:4 panel the last line now has the publisher's name (the source) at the right and "khabarestan.com" at the left end, instead of "khabarestan.com · source" together. The fingerprint changed, so pictures are redrawn (Regenerate in the admin for existing zips).
+
 ## 2026-12-24 — Admin can regenerate story zips
 
 - User request: admin should be able to regenerate zip stories.
