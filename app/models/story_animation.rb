@@ -72,6 +72,16 @@ class StoryAnimation < ApplicationRecord
     claimed
   end
 
+  # Draws the pictures and the zip again (an admin's request, e.g. after a
+  # layout change or a text fix) and sends it to the admin bot. The next sweep
+  # of StoryAnimationMaker does the work; until then the zip is off the site.
+  def regenerate!
+    [ zip_path, old_video_path, poster_path ].each { |path| FileUtils.rm_f(path) } if file_key
+    Translation.where(id: translation_ids).includes(:article).find_each { |story| StoryPicture.new(story).remove }
+    update!(file_key: nil, status: "pending", attempts: 0, error_message: nil, sent_at: nil, created_at: Time.current)
+    Rails.cache.delete("story_animations/front_page")
+  end
+
   def retry! = update!(status: "pending", attempts: 0, error_message: nil, created_at: Time.current)
 
   # Sends the finished zip to the admin bot again (an admin's request). The

@@ -3,7 +3,7 @@ class Admin::StoryAnimationsController < Admin::BaseController
   include Pagy::Method
   include ServesStoryFiles
 
-  before_action :require_admin!, only: %i[update retry resend make_now resend_run settings]
+  before_action :require_admin!, only: %i[update retry resend regenerate regenerate_run make_now resend_run settings]
 
   VIEW_DAYS = 14
 
@@ -40,6 +40,21 @@ class Admin::StoryAnimationsController < Admin::BaseController
   def resend
     StoryAnimation.where.not(status: "empty").find(params[:id]).resend!
     redirect_back fallback_location: admin_story_animations_path, notice: "The zip will be sent to the bot within a few minutes."
+  end
+
+  # Draw one zip's pictures and the zip again, then send it.
+  def regenerate
+    StoryAnimation.where.not(status: "empty").find(params[:id]).regenerate!
+    redirect_back fallback_location: admin_story_animations_path,
+                  notice: "The zip will be drawn again and sent to the bot within a few minutes."
+  end
+
+  # Draw every zip of one day again, then send them.
+  def regenerate_run
+    animations = StoryAnimationRun.find(params[:run_id]).story_animations.where.not(status: "empty")
+    animations.each(&:regenerate!)
+    redirect_back fallback_location: admin_story_animations_path,
+                  notice: "#{helpers.pluralize(animations.size, 'zip')} will be drawn again and sent within a few minutes."
   end
 
   # Send every zip of one day to the admin bot again.

@@ -53,6 +53,9 @@ class StoryPicture
 
   def exist? = path.exist?
 
+  # Removes the drawn file, so the next `ensure!` draws it again.
+  def remove = FileUtils.rm_f(path)
+
   # Path of the picture, drawing it first if needed.
   def ensure!
     return path if exist?

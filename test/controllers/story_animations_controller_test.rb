@@ -132,8 +132,37 @@ class StoryAnimationsControllerTest < ActionDispatch::IntegrationTest
     assert_equal [ "pending", nil ], [ @animation.reload.status, @animation.sent_at ]
   end
 
+  test "admin regenerates a zip: files and pictures are removed and it is queued again" do
+    log_in_as
+    @animation.update!(sent_at: 1.hour.ago)
+    picture = Pathname(Dir.mktmpdir).join("p.jpg")
+    File.write(picture, "old")
+    removed = []
+    fake = Object.new
+    fake.define_singleton_method(:remove) { removed << true }
+
+    get admin_story_animations_path
+    assert_select "form[action=?]", regenerate_admin_story_animation_path(@animation)
+    assert_select "form[action=?]", regenerate_run_admin_story_animations_path
+
+    StoryPicture.stub(:new, fake) { post regenerate_admin_story_animation_path(@animation) }
+
+    @animation.reload
+    assert_equal [ "pending", nil, nil ], [ @animation.status, @animation.file_key, @animation.sent_at ]
+    assert_not File.exist?(File.join(StoryAnimation.directory, "1-abc.zip"))
+    assert_not File.exist?(File.join(StoryAnimation.directory, "1-abc.jpg"))
+    assert_equal [ true ], removed, "the story's drawn picture is removed"
+  end
+
+  test "editors cannot regenerate" do
+    log_in_as(create_editor_user)
+    post regenerate_admin_story_animation_path(@animation)
+    assert_equal "1-abc", @animation.reload.file_key
+  end
+
   test "admin can plan today's zips now, but not twice for one day" do
     log_in_as
+    @animation.story_animation_run.update!(day: 10.days.ago.to_date) # keep the setup run off the day being planned
     assert_difference -> { StoryAnimationRun.count }, 1 do
       post make_now_admin_story_animations_path
     end

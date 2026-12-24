@@ -49,6 +49,8 @@
     <% if current_user.admin? && animations.any? { |animation| animation.status != "empty" } %>
       <%= button_to "Send all again", resend_run_admin_story_animations_path, params: { run_id: run.id }, class: "btn btn-outline-primary btn-sm",
             form: { data: { turbo_confirm: "Send every zip of #{run.day.iso8601} to the bot again?" } } %>
+      <%= button_to "Regenerate all", regenerate_run_admin_story_animations_path, params: { run_id: run.id }, class: "btn btn-outline-secondary btn-sm",
+            form: { data: { turbo_confirm: "Draw every zip of #{run.day.iso8601} again and send them to the bot? They are off the site until done." } } %>
     <% end %>
   </h3>
   <div class="row g-3">
@@ -80,6 +82,10 @@
                 <% if animation.status != "empty" %>
                   <%= button_to (animation.sent_at ? "Send again" : "Send to bot"), resend_admin_story_animation_path(animation),
                         class: "btn btn-outline-primary btn-sm" %>
+                <% end %>
+                <% if animation.status != "empty" %>
+                  <%= button_to "Regenerate", regenerate_admin_story_animation_path(animation), class: "btn btn-outline-secondary btn-sm",
+                        form: { data: { turbo_confirm: "Draw this zip again and send it to the bot? It is off the site until done." } } %>
                 <% end %>
                 <% if animation.status == "failed" %>
                   <%= button_to "Try again", retry_admin_story_animation_path(animation), class: "btn btn-outline-primary btn-sm" %>

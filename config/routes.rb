@@ -108,11 +108,13 @@ Rails.application.routes.draw do
           get  :poster
           post :retry
           post :resend
+          post :regenerate
         end
         collection do
           patch :settings
           post :make_now
           post :resend_run
+          post :regenerate_run
         end
       end
 

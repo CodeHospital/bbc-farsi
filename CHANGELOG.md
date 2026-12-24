@@ -2,6 +2,12 @@
 
 All notable changes to this project will be documented in this file.
 
+## 2026-12-24 — Admin can regenerate story zips
+
+- User request: admin should be able to regenerate zip stories.
+- Admin > Story Zips: **Regenerate** on each zip and **Regenerate all** per day (admins only, with a confirmation). It deletes the zip, its poster and the drawn story pictures, then queues the zip again; the 5-minute `StoryAnimationScheduler` sweep draws the pictures with the current layout and text, builds the zip and sends it to the admin bot. The zip is off the front page until it is rebuilt.
+- `StoryAnimation#regenerate!`, `StoryPicture#remove`, routes `regenerate` and `regenerate_run`. Tests added. No migrations.
+
 ## 2026-12-23 — Admin can trigger sending story zips
 
 - User request: admin should be able to trigger sending story zips.
